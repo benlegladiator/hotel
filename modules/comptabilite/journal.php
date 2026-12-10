@@ -1,7 +1,7 @@
 <?php
 // ============================================================
-// modules/comptabilite/journal.php — Journal de Caisse Patron (v2.0)
-// Traçabilité unifiée des Entrées et des Sorties
+// modules/comptabilite/journal.php — Journal Général de Caisse Alma Hotel (v3.0)
+// Traçabilité unifiée et infaillible des Entrées, Dépenses et Versements Boss
 // ============================================================
 
 require_once '../../config/app.php';
@@ -17,6 +17,7 @@ $date_debut     = $_GET['date_debut'] ?? '';
 $date_fin       = $_GET['date_fin'] ?? '';
 $id_user        = (int)($_GET['id_user'] ?? 0);
 $type_flux      = $_GET['type_flux'] ?? 'tous';
+$mode_filtre    = $_GET['mode_paiement'] ?? 'tous';
 
 // Calcul des dates selon la période
 $today = date('Y-m-d');
@@ -37,82 +38,92 @@ if ($filtre_periode === 'aujourdhui') {
     if (empty($date_fin))   $date_fin   = $today;
 }
 
-// 1. Récupérer les ENTRÉES (Factures payées / partielles)
-$sql_entrees = "
+// Requête principale sur la table centrale mouvements_caisse
+$sql = "
     SELECT 
-        'entree' as type_mouvement,
-        f.id as id_operation,
-        f.created_at as date_heure,
-        f.date_emission as date_op,
-        f.montant_final as montant,
-        f.mode_paiement,
-        CONCAT('Paiement Séjour - Client: ', c.nom, ' ', c.prenom, IF(ch.numero IS NOT NULL, CONCAT(' (Ch. ', ch.numero, ')'), '')) as libelle,
+        m.id,
+        m.type_mouvement,
+        m.categorie,
+        m.id_facture,
+        m.id_reservation,
+        m.id_sortie_caisse,
+        m.libelle,
+        m.montant,
+        m.mode_paiement,
+        m.reference_paiement,
+        m.date_mouvement as date_op,
+        m.created_at as date_heure,
+        u.id as user_id,
         u.nom as user_nom,
         u.prenom as user_prenom,
-        u.id as id_user
-    FROM factures f
-    JOIN clients c ON f.id_client = c.id
-    LEFT JOIN reservations r ON f.id_reservation = r.id
-    LEFT JOIN chambres ch ON r.id_chambre = ch.id
-    LEFT JOIN utilisateurs u ON f.id_receptionniste = u.id
-    WHERE f.date_emission BETWEEN ? AND ?
-      AND f.statut_paiement IN ('payee', 'partielle')
+        u.identifiant as user_login
+    FROM mouvements_caisse m
+    LEFT JOIN utilisateurs u ON m.id_utilisateur = u.id
+    WHERE m.date_mouvement BETWEEN ? AND ?
 ";
-$params_e = [$date_debut, $date_fin];
+$params = [$date_debut, $date_fin];
+
 if ($id_user > 0) {
-    $sql_entrees .= " AND f.id_receptionniste = ?";
-    $params_e[] = $id_user;
+    $sql .= " AND m.id_utilisateur = ?";
+    $params[] = $id_user;
+}
+if ($type_flux === 'entrees') {
+    $sql .= " AND m.type_mouvement = 'entree'";
+} elseif ($type_flux === 'sorties') {
+    $sql .= " AND m.type_mouvement = 'sortie' AND m.categorie != 'versement_patron'";
+} elseif ($type_flux === 'versements_boss') {
+    $sql .= " AND m.categorie = 'versement_patron'";
 }
 
-$stmt_e = $pdo->prepare($sql_entrees);
-$stmt_e->execute($params_e);
-$entrees = $stmt_e->fetchAll();
-
-// 2. Récupérer les SORTIES (Dépenses / Achats)
-$sql_sorties = "
-    SELECT 
-        'sortie' as type_mouvement,
-        s.categorie,
-        s.id as id_operation,
-        s.created_at as date_heure,
-        s.date_sortie as date_op,
-        s.montant as montant,
-        s.mode_paiement,
-        CONCAT(s.libelle, IF(s.notes IS NOT NULL AND s.notes != '', CONCAT(' — ', s.notes), '')) as libelle,
-        u.nom as user_nom,
-        u.prenom as user_prenom,
-        u.id as id_user
-    FROM sorties_caisse s
-    LEFT JOIN utilisateurs u ON s.id_utilisateur = u.id
-    WHERE s.date_sortie BETWEEN ? AND ?
-";
-$params_s = [$date_debut, $date_fin];
-if ($id_user > 0) {
-    $sql_sorties .= " AND s.id_utilisateur = ?";
-    $params_s[] = $id_user;
+if ($mode_filtre !== 'tous' && in_array($mode_filtre, ['especes', 'mobile', 'carte', 'autre'])) {
+    $sql .= " AND m.mode_paiement = ?";
+    $params[] = $mode_filtre;
 }
 
-$stmt_s = $pdo->prepare($sql_sorties);
-$stmt_s->execute($params_s);
-$sorties = $stmt_s->fetchAll();
+$sql .= " ORDER BY m.created_at DESC, m.id DESC";
+$stmt = $pdo->prepare($sql);
+$stmt->execute($params);
+$mouvements = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
-// Fusionner et trier par date/heure
-$mouvements = [];
-if ($type_flux !== 'sorties') {
-    $mouvements = array_merge($mouvements, $entrees);
+// Décomposition financière précise
+$total_entrees_especes = 0;
+$total_entrees_momo    = 0;
+$total_entrees_carte   = 0;
+
+$total_sorties_especes = 0;
+$total_sorties_momo    = 0;
+
+$total_verse_boss      = 0;
+$nb_entrees = 0;
+$nb_sorties = 0;
+
+foreach ($mouvements as $m) {
+    $montant = (float)$m['montant'];
+    $mode    = $m['mode_paiement'] ?: 'especes';
+
+    if ($m['type_mouvement'] === 'entree') {
+        $nb_entrees++;
+        if ($mode === 'especes') $total_entrees_especes += $montant;
+        elseif ($mode === 'mobile') $total_entrees_momo += $montant;
+        else $total_entrees_carte += $montant;
+    } else {
+        $nb_sorties++;
+        if ($m['categorie'] === 'versement_patron') {
+            $total_verse_boss += $montant;
+        } else {
+            if ($mode === 'especes') $total_sorties_especes += $montant;
+            elseif ($mode === 'mobile') $total_sorties_momo += $montant;
+        }
+    }
 }
-if ($type_flux !== 'entrees') {
-    $mouvements = array_merge($mouvements, $sorties);
-}
 
-usort($mouvements, function($a, $b) {
-    return strtotime($b['date_heure']) - strtotime($a['date_heure']);
-});
+$total_recettes_global = $total_entrees_especes + $total_entrees_momo + $total_entrees_carte;
+$total_depenses_global = $total_sorties_especes + $total_sorties_momo;
 
-// Calcul des totaux
-$total_entrees = array_sum(array_column($entrees, 'montant'));
-$total_sorties = array_sum(array_column($sorties, 'montant'));
-$solde_net     = $total_entrees - $total_sorties;
+// Le montant physique en tiroir-caisse (Espèces)
+$solde_especes_tiroir  = max(0, $total_entrees_especes - $total_sorties_especes - $total_verse_boss);
+$solde_momo_net        = $total_entrees_momo - $total_sorties_momo;
+$solde_global_net      = $total_recettes_global - $total_depenses_global - $total_verse_boss;
 
 // Liste des employés pour le filtre
 $employes = $pdo->query("SELECT id, nom, prenom FROM utilisateurs WHERE actif = 1 ORDER BY nom ASC")->fetchAll();
@@ -123,7 +134,7 @@ require_once '../../includes/header.php';
 
 <div style="max-width: 1240px; margin: 0 auto;">
     
-    <!-- ── Bouton Retour au Tableau de Bord (Navigation Dédiée) ── -->
+    <!-- ── Bouton Retour au Tableau de Bord ── -->
     <div>
         <a href="<?= BASE_URL ?>/dashboard.php" class="btn-page-back">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
@@ -141,15 +152,15 @@ require_once '../../includes/header.php';
                 📊 Journal Général de Caisse & Traçabilité
             </h1>
             <p style="color: var(--text-secondary); margin-top: 6px; font-size: 13.5px;">
-                Vue complète des entrées (séjours) et des sorties (charges) du 
+                Mouvements de trésorerie réels du 
                 <strong><?= format_date($date_debut) ?></strong> au <strong><?= format_date($date_fin) ?></strong>.
             </p>
         </div>
         <div style="display: flex; gap: 10px; flex-wrap: wrap;" class="page-header-actions">
-            <a href="print_journal.php?periode=<?= urlencode($filtre_periode) ?>&date_debut=<?= urlencode($date_debut) ?>&date_fin=<?= urlencode($date_fin) ?>&id_user=<?= $id_user ?>&type_flux=<?= urlencode($type_flux) ?>" target="_blank" class="btn btn-primary" style="box-shadow: 0 4px 14px rgba(79, 70, 229, 0.25);">
+            <a href="print_journal.php?periode=<?= urlencode($filtre_periode) ?>&date_debut=<?= urlencode($date_debut) ?>&date_fin=<?= urlencode($date_fin) ?>&id_user=<?= $id_user ?>&type_flux=<?= urlencode($type_flux) ?>&mode_paiement=<?= urlencode($mode_filtre) ?>" target="_blank" class="btn btn-primary" style="box-shadow: 0 4px 14px rgba(79, 70, 229, 0.25);">
                 <span>🖨️</span> Imprimer Bilan A4
             </a>
-            <?php if (!is_admin()): ?>
+            <?php if (is_supervisor()): ?>
                 <a href="transfert_boss.php" class="btn" style="background:#d97706; color:#ffffff; font-weight:700; box-shadow: 0 4px 14px rgba(217, 119, 6, 0.3);">
                     <span>👑</span> Verser au Boss
                 </a>
@@ -160,43 +171,82 @@ require_once '../../includes/header.php';
         </div>
     </div>
 
-    <!-- ── Cartes de Synthèse Financière (Metrics Grid) ── -->
-    <div class="metrics-grid">
-        <div class="metric-card" style="border-left: 4px solid #059669;">
+    <!-- ── Cartes de Synthèse Financière Détaillée (Distinction Espèces vs MoMo vs Boss) ── -->
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; margin-bottom: 24px;">
+        
+        <!-- 1. ESPÈCES AU TIROIR (LE CHIFFRE CLÉ EN MAIN) -->
+        <div class="metric-card" style="border-left: 4px solid #10b981; background: #ffffff;">
             <div class="metric-card-header">
-                <span class="metric-label" style="color: #059669;">Total Entrées (Recettes)</span>
-                <span class="badge badge-libre">🟢 Recettes</span>
+                <span class="metric-label" style="color: #047857; font-weight:800;">💵 Espèces au Tiroir</span>
+                <span class="badge" style="background:#ecfdf5; color:#047857; font-weight:800; font-size:10px;">TIROIR GUICHET</span>
             </div>
-            <div class="metric-value" style="color: #059669;"><?= format_prix($total_entrees) ?></div>
-            <div class="metric-sub"><?= count($entrees) ?> encaissement(s) sur la période</div>
+            <div class="metric-value" style="color: #065f46; font-size:24px; font-weight:800;">
+                <?= format_prix($solde_especes_tiroir) ?>
+            </div>
+            <div class="metric-sub" style="font-size:11.5px; color:#475569; margin-top:4px;">
+                Entrées Espèces : <strong>+<?= format_prix($total_entrees_especes) ?></strong><br>
+                Dépenses Espèces : <strong>-<?= format_prix($total_sorties_especes) ?></strong>
+                <?php if ($total_verse_boss > 0): ?>
+                    <br>Versé au Patron : <strong style="color:#d97706;">-<?= format_prix($total_verse_boss) ?></strong>
+                <?php endif; ?>
+            </div>
         </div>
 
-        <div class="metric-card" style="border-left: 4px solid #e11d48;">
+        <!-- 2. MOBILE MONEY (MTN & ORANGE) -->
+        <div class="metric-card" style="border-left: 4px solid #f59e0b; background: #ffffff;">
             <div class="metric-card-header">
-                <span class="metric-label" style="color: #e11d48;">Total Sorties (Dépenses)</span>
-                <span class="badge badge-occupee">🔴 Dépenses</span>
+                <span class="metric-label" style="color: #b45309; font-weight:800;">📱 Mobile Money</span>
+                <span class="badge" style="background:#fffbeb; color:#b45309; font-weight:800; font-size:10px;">MTN / ORANGE</span>
             </div>
-            <div class="metric-value" style="color: #e11d48;"><?= format_prix($total_sorties) ?></div>
-            <div class="metric-sub"><?= count($sorties) ?> sortie(s) enregistrée(s)</div>
+            <div class="metric-value" style="color: #92400e; font-size:24px; font-weight:800;">
+                <?= format_prix($solde_momo_net) ?>
+            </div>
+            <div class="metric-sub" style="font-size:11.5px; color:#475569; margin-top:4px;">
+                Reçu sur tél. : <strong>+<?= format_prix($total_entrees_momo) ?></strong><br>
+                Dépensé via MoMo : <strong>-<?= format_prix($total_sorties_momo) ?></strong><br>
+                <span style="font-style:italic; font-size:10.5px; color:#64748b;">(Non présent dans le tiroir physique)</span>
+            </div>
         </div>
 
-        <div class="metric-card" style="border-left: 4px solid <?= $solde_net >= 0 ? '#4f46e5' : '#e11d48' ?>;">
+        <!-- 3. VERSEMENTS REMIS AU BOSS -->
+        <div class="metric-card" style="border-left: 4px solid #8b5cf6; background: #ffffff;">
             <div class="metric-card-header">
-                <span class="metric-label" style="color: var(--primary);">Solde Net de Caisse</span>
-                <span class="badge badge-nettoyage">⚖️ Bilan</span>
+                <span class="metric-label" style="color: #6d28d9; font-weight:800;">👑 Versé au Patron</span>
+                <span class="badge" style="background:#f5f3ff; color:#6d28d9; font-weight:800; font-size:10px;">COFFRE BOSS</span>
             </div>
-            <div class="metric-value" style="color: <?= $solde_net >= 0 ? 'var(--text-primary)' : '#e11d48' ?>;"><?= format_prix($solde_net) ?></div>
-            <div class="metric-sub">Entrées déduites des dépenses</div>
+            <div class="metric-value" style="color: #5b21b6; font-size:24px; font-weight:800;">
+                <?= format_prix($total_verse_boss) ?>
+            </div>
+            <div class="metric-sub" style="font-size:11.5px; color:#475569; margin-top:4px;">
+                Remis en main propre au Boss<br>
+                Déduit du tiroir des réceptionnistes
+            </div>
         </div>
+
+        <!-- 4. TOTAL GÉNÉRAL NET DU JOUR -->
+        <div class="metric-card" style="border-left: 4px solid #3b82f6; background: #ffffff;">
+            <div class="metric-card-header">
+                <span class="metric-label" style="color: #1d4ed8; font-weight:800;">⚖️ Chiffre Net Total</span>
+                <span class="badge" style="background:#eff6ff; color:#1d4ed8; font-weight:800; font-size:10px;">TOUS MODES</span>
+            </div>
+            <div class="metric-value" style="color: #1e3a8a; font-size:24px; font-weight:800;">
+                <?= format_prix($solde_global_net) ?>
+            </div>
+            <div class="metric-sub" style="font-size:11.5px; color:#475569; margin-top:4px;">
+                Recettes : <strong>+<?= format_prix($total_recettes_global) ?></strong><br>
+                Charges : <strong>-<?= format_prix($total_depenses_global) ?></strong>
+            </div>
+        </div>
+
     </div>
 
-    <!-- ── Barre de Filtres ── -->
+    <!-- ── Barre de Filtres Avancés ── -->
     <div class="card" style="margin-bottom: 24px;">
-        <div class="card-body" style="padding: 20px 24px;">
-            <form method="GET" action="journal.php" style="display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end;">
+        <div class="card-body" style="padding: 18px 24px;">
+            <form method="GET" action="journal.php" style="display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end;">
                 
-                <div style="min-width: 160px;">
-                    <label class="form-label" style="font-size: 12px; margin-bottom: 4px;">Période :</label>
+                <div style="min-width: 150px;">
+                    <label class="form-label" style="font-size: 11.5px; margin-bottom: 4px; font-weight:700;">Période :</label>
                     <select name="periode" class="form-select" onchange="toggleCustomDates(this.value)">
                         <option value="aujourdhui" <?= $filtre_periode === 'aujourdhui' ? 'selected' : '' ?>>Aujourd'hui</option>
                         <option value="hier" <?= $filtre_periode === 'hier' ? 'selected' : '' ?>>Hier</option>
@@ -208,17 +258,17 @@ require_once '../../includes/header.php';
 
                 <div id="customDates" style="display: <?= $filtre_periode === 'personnalisee' ? 'flex' : 'none' ?>; gap: 10px;">
                     <div>
-                        <label class="form-label" style="font-size: 12px; margin-bottom: 4px;">Du :</label>
+                        <label class="form-label" style="font-size: 11.5px; margin-bottom: 4px; font-weight:700;">Du :</label>
                         <input type="date" name="date_debut" value="<?= $date_debut ?>" class="form-input">
                     </div>
                     <div>
-                        <label class="form-label" style="font-size: 12px; margin-bottom: 4px;">Au :</label>
+                        <label class="form-label" style="font-size: 11.5px; margin-bottom: 4px; font-weight:700;">Au :</label>
                         <input type="date" name="date_fin" value="<?= $date_fin ?>" class="form-input">
                     </div>
                 </div>
 
-                <div style="min-width: 200px;">
-                    <label class="form-label" style="font-size: 12px; margin-bottom: 4px;">Employé / Caissière :</label>
+                <div style="min-width: 170px;">
+                    <label class="form-label" style="font-size: 11.5px; margin-bottom: 4px; font-weight:700;">Employé / Caissière :</label>
                     <select name="id_user" class="form-select">
                         <option value="0">-- Tous les employés --</option>
                         <?php foreach ($employes as $emp): ?>
@@ -229,36 +279,47 @@ require_once '../../includes/header.php';
                     </select>
                 </div>
 
-                <div style="min-width: 150px;">
-                    <label class="form-label" style="font-size: 12px; margin-bottom: 4px;">Type de Flux :</label>
-                    <select name="type_flux" class="form-select">
-                        <option value="tous" <?= $type_flux === 'tous' ? 'selected' : '' ?>>Tous les flux</option>
-                        <option value="entrees" <?= $type_flux === 'entrees' ? 'selected' : '' ?>>Entrées (+) seules</option>
-                        <option value="sorties" <?= $type_flux === 'sorties' ? 'selected' : '' ?>>Sorties (-) seules</option>
+                <div style="min-width: 140px;">
+                    <label class="form-label" style="font-size: 11.5px; margin-bottom: 4px; font-weight:700;">Mode Règlement :</label>
+                    <select name="mode_paiement" class="form-select">
+                        <option value="tous" <?= $mode_filtre === 'tous' ? 'selected' : '' ?>>Tous les modes</option>
+                        <option value="especes" <?= $mode_filtre === 'especes' ? 'selected' : '' ?>>💵 Espèces seules</option>
+                        <option value="mobile" <?= $mode_filtre === 'mobile' ? 'selected' : '' ?>>📱 Mobile Money seul</option>
+                        <option value="carte" <?= $mode_filtre === 'carte' ? 'selected' : '' ?>>💳 Carte Bancaire</option>
                     </select>
                 </div>
 
-                <button type="submit" class="btn btn-primary" style="height: 46px;">
+                <div style="min-width: 140px;">
+                    <label class="form-label" style="font-size: 11.5px; margin-bottom: 4px; font-weight:700;">Type de Flux :</label>
+                    <select name="type_flux" class="form-select">
+                        <option value="tous" <?= $type_flux === 'tous' ? 'selected' : '' ?>>Tous les flux</option>
+                        <option value="entrees" <?= $type_flux === 'entrees' ? 'selected' : '' ?>>Entrées (+) seules</option>
+                        <option value="sorties" <?= $type_flux === 'sorties' ? 'selected' : '' ?>>Dépenses (-) seules</option>
+                        <option value="versements_boss" <?= $type_flux === 'versements_boss' ? 'selected' : '' ?>>👑 Versements Boss</option>
+                    </select>
+                </div>
+
+                <button type="submit" class="btn btn-primary" style="height: 42px; font-weight:700;">
                     🔍 Filtrer
                 </button>
-                <a href="journal.php" class="btn btn-outline" style="height: 46px;">Réinitialiser</a>
+                <a href="journal.php" class="btn btn-outline" style="height: 42px;">Réinitialiser</a>
             </form>
         </div>
     </div>
 
-    <!-- ── Tableau du Journal ── -->
+    <!-- ── Tableau Détaillé du Journal ── -->
     <div class="card">
         <div class="table-wrapper">
             <table class="table">
                 <thead>
                     <tr>
-                        <th style="width: 15%;">Date & Heure</th>
-                        <th style="width: 12%;">Type</th>
-                        <th>Motif / Détail de l'opération</th>
-                        <th style="width: 18%;">Employé(e)</th>
-                        <th style="width: 10%;">Mode</th>
-                        <th style="width: 15%; text-align: right;">Montant</th>
-                        <th style="width: 10%; text-align: center;">Reçu</th>
+                        <th style="width: 14%;">Date & Heure</th>
+                        <th style="width: 11%;">Catégorie</th>
+                        <th>Motif / Détail du flux</th>
+                        <th style="width: 16%;">Opérateur</th>
+                        <th style="width: 12%;">Règlement</th>
+                        <th style="width: 14%; text-align: right;">Montant</th>
+                        <th style="width: 9%; text-align: center;">Reçu</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -270,51 +331,75 @@ require_once '../../includes/header.php';
                         </tr>
                     <?php else: ?>
                         <?php foreach ($mouvements as $m): 
-                            $recu_url = ($m['type_mouvement'] === 'entree')
-                                ? BASE_URL . '/modules/facturation/print.php?id=' . $m['id_operation']
-                                : BASE_URL . '/modules/comptabilite/print_depense.php?id=' . $m['id_operation'];
+                            $is_entree = ($m['type_mouvement'] === 'entree');
+                            $is_vers_boss = (($m['categorie'] ?? '') === 'versement_patron');
+                            $recu_url = '';
+                            if ($is_entree && !empty($m['id_facture'])) {
+                                $recu_url = BASE_URL . '/modules/facturation/print_ticket.php?id=' . $m['id_facture'];
+                            } elseif (!empty($m['id_sortie_caisse'])) {
+                                $recu_url = BASE_URL . '/modules/comptabilite/print_depense.php?id=' . $m['id_sortie_caisse'];
+                            }
                         ?>
                             <tr>
                                 <td style="color: var(--text-secondary); font-weight: 500;">
                                     <?= date('d/m/Y H:i', strtotime($m['date_heure'])) ?>
                                 </td>
                                 <td>
-                                    <?php if ($m['type_mouvement'] === 'entree'): ?>
+                                    <?php if ($is_entree): ?>
                                         <span class="badge badge-libre">🟢 ENTRÉE</span>
-                                    <?php elseif (($m['categorie'] ?? '') === 'versement_patron'): ?>
+                                    <?php elseif ($is_vers_boss): ?>
                                         <span class="badge" style="background:#fef3c7; color:#b45309; border:1px solid #fde68a; font-weight:800;">👑 VERS. BOSS</span>
                                     <?php else: ?>
                                         <span class="badge badge-occupee">🔴 SORTIE</span>
                                     <?php endif; ?>
                                 </td>
-                                <td style="font-weight: 600; color: var(--text-primary);">
-                                    <?= h($m['libelle']) ?>
+                                <td>
+                                    <strong style="color: var(--text-primary); font-size:13.5px;"><?= h($m['libelle']) ?></strong>
+                                    <?php if (!empty($m['reference_paiement'])): ?>
+                                        <div style="font-size:11px; color:#64748b;">Réf: <?= h($m['reference_paiement']) ?></div>
+                                    <?php endif; ?>
                                 </td>
                                 <td>
-                                    <span style="display:inline-flex; align-items:center; gap:6px; font-weight:500;">
-                                        👤 <?= h(($m['user_prenom'] ?? '') . ' ' . ($m['user_nom'] ?? '')) ?: 'N/A' ?>
+                                    <span style="display:inline-flex; align-items:center; gap:6px; font-weight:600; color:#334155;">
+                                        👤 <?= h(($m['user_prenom'] ?? '') . ' ' . ($m['user_nom'] ?? '')) ?: 'Système' ?>
                                     </span>
                                 </td>
-                                <td style="text-transform: capitalize; color: var(--text-secondary);">
-                                    <?= h($m['mode_paiement'] ?? 'Espèces') ?>
+                                <td>
+                                    <?php 
+                                    $pm = strtolower($m['mode_paiement'] ?? 'especes');
+                                    if ($pm === 'especes'): ?>
+                                        <span class="badge" style="background:#ecfdf5; color:#047857; font-weight:700;">💵 Espèces</span>
+                                    <?php elseif ($pm === 'mobile'): ?>
+                                        <span class="badge" style="background:#fffbeb; color:#b45309; font-weight:700;">📱 Mobile</span>
+                                    <?php elseif ($pm === 'carte'): ?>
+                                        <span class="badge" style="background:#eff6ff; color:#1d4ed8; font-weight:700;">💳 Carte</span>
+                                    <?php else: ?>
+                                        <span class="badge" style="background:#f1f5f9; color:#475569; font-weight:700;"><?= ucfirst(h($pm)) ?></span>
+                                    <?php endif; ?>
                                 </td>
-                                <td style="text-align: right; font-weight: 800; font-size: 15px; color: <?= $m['type_mouvement'] === 'entree' ? '#059669' : '#e11d48' ?>;">
-                                    <?= $m['type_mouvement'] === 'entree' ? '+' : '-' ?> <?= format_prix($m['montant']) ?>
+                                <td style="text-align: right; font-weight: 800; font-size: 15px; color: <?= $is_entree ? '#059669' : ($is_vers_boss ? '#b45309' : '#e11d48') ?>;">
+                                    <?= $is_entree ? '+' : '-' ?> <?= format_prix($m['montant']) ?>
                                 </td>
                                 <td style="text-align: center;">
-                                    <a href="<?= $recu_url ?>" target="_blank" class="btn btn-sm btn-outline">
-                                        🖨️ Reçu
-                                    </a>
+                                    <?php if ($recu_url): ?>
+                                        <a href="<?= $recu_url ?>" target="_blank" class="btn btn-sm btn-outline" style="padding: 4px 8px;" title="Imprimer le reçu">
+                                            🖨️
+                                        </a>
+                                    <?php else: ?>
+                                        <span style="color:#94a3b8;">—</span>
+                                    <?php endif; ?>
                                 </td>
                             </tr>
                         <?php endforeach; ?>
                     <?php endif; ?>
                 </tbody>
                 <tfoot>
-                    <tr style="background: #f8fafc; font-weight: 800; font-size: 15px; border-top: 2px solid var(--border-light);">
-                        <td colspan="5" style="padding: 18px; text-align: right;">SOLDE NET FINAL :</td>
-                        <td style="padding: 18px; text-align: right; color: <?= $solde_net >= 0 ? '#059669' : '#e11d48' ?>; font-size: 18px;">
-                            <?= format_prix($solde_net) ?>
+                    <tr style="background: #f8fafc; font-weight: 800; font-size: 14.5px; border-top: 2px solid var(--border-light);">
+                        <td colspan="5" style="padding: 16px; text-align: right; color:#047857;">
+                            💵 SOLDE ESPÈCES RÉEL AU TIROIR :
+                        </td>
+                        <td style="padding: 16px; text-align: right; color: #065f46; font-size: 18px;">
+                            <?= format_prix($solde_especes_tiroir) ?>
                         </td>
                         <td></td>
                     </tr>

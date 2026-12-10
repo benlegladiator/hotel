@@ -117,12 +117,15 @@ $num_facture = "#F-" . str_pad($facture['id'], 4, '0', STR_PAD_LEFT);
 
 <div class="invoice-container">
     <div class="invoice-head">
-        <div>
-            <h1 class="invoice-hotel-name"><?= h(get_system_setting('nom_hotel', 'Alma Hotel')) ?></h1>
-            <div class="hotel-contact">
-                <?= h(get_system_setting('adresse_hotel', '')) ?><br>
-                Tél : <?= h(get_system_setting('telephone_hotel', '')) ?><br>
-                Email : <?= h(get_system_setting('email_hotel', '')) ?>
+        <div style="display:flex; align-items:center; gap:16px;">
+            <img src="<?= BASE_URL ?>/assets/img/pwa/logo-badge.png" alt="Logo Alma Hotel" style="width:68px; height:68px; object-fit:contain; border-radius:50%; box-shadow:0 2px 8px rgba(0,0,0,0.12);">
+            <div>
+                <h1 class="invoice-hotel-name"><?= h(get_system_setting('nom_hotel', 'Alma Hotel')) ?></h1>
+                <div class="hotel-contact">
+                    <?= h(get_system_setting('adresse_hotel', '')) ?><br>
+                    Tél : <?= h(get_system_setting('telephone_hotel', '')) ?><br>
+                    Email : <?= h(get_system_setting('email_hotel', '')) ?>
+                </div>
             </div>
         </div>
         <div class="invoice-details">

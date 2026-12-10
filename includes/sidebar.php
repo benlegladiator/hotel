@@ -36,10 +36,13 @@ $is_admin   = is_admin();
 <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
 
 <aside class="sidebar" id="sidebar">
-    <div class="sidebar-brand" style="display:flex; justify-content:space-between; align-items:center;">
-        <div>
-            <div class="sidebar-hotel-name"><?= h($hotel_name) ?></div>
-            <div class="sidebar-hotel-subtitle"><?= $is_admin ? 'Supervision Patron' : 'Gestion Hôtelière & Caisse' ?></div>
+    <div class="sidebar-brand" style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding:18px 16px;">
+        <div style="display:flex; align-items:center; gap:12px; min-width:0;">
+            <img src="<?= BASE_URL ?>/assets/img/pwa/logo-badge.png" alt="Logo Alma Hotel" style="width:38px; height:38px; border-radius:50%; object-fit:contain; background:#ffffff; box-shadow:0 2px 10px rgba(0,0,0,0.18); flex-shrink:0;">
+            <div style="min-width:0;">
+                <div class="sidebar-hotel-name" style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;"><?= h($hotel_name) ?></div>
+                <div class="sidebar-hotel-subtitle"><?= $is_admin ? 'Supervision Patron' : 'Gestion Hôtelière & Caisse' ?></div>
+            </div>
         </div>
         <button type="button" id="sidebarCloseBtn" class="sidebar-close-btn" aria-label="Fermer le menu" style="display:none; background:none; border:none; color:var(--text-secondary); font-size:20px; cursor:pointer; padding:4px;">✕</button>
     </div>

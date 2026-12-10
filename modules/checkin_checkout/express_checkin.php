@@ -110,6 +110,7 @@ require_once '../../includes/header.php';
                                 data-prenom="<?= h($c['prenom']) ?>" 
                                 data-date-naissance="<?= h($c['date_naissance'] ?? '') ?>"
                                 data-lieu-naissance="<?= h($c['lieu_naissance'] ?? '') ?>"
+                                data-profession="<?= h($c['profession'] ?? '') ?>"
                                 data-tel="<?= h($c['telephone']) ?>"
                                 data-piece="<?= h($c['piece_identite']) ?>"
                                 data-nationalite="<?= h($c['nationalite']) ?>"
@@ -217,10 +218,16 @@ require_once '../../includes/header.php';
                     </div>
                 </div>
 
-                <!-- Ligne 4 : Adresse / Ville -->
-                <div class="form-group">
-                    <label class="form-label">Adresse / Ville de Résidence</label>
-                    <input type="text" name="adresse" id="clientAdresse" class="form-input" placeholder="Ex: Douala, Akwa">
+                <!-- Ligne 4 : Profession & Adresse / Ville -->
+                <div class="form-grid-2" style="grid-template-columns: 1fr 1.2fr; gap: 18px;">
+                    <div class="form-group">
+                        <label class="form-label">Profession</label>
+                        <input type="text" name="profession" id="clientProfession" class="form-input" placeholder="Ex: Commerçant, Ingénieur, Enseignant...">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Adresse / Ville de Résidence</label>
+                        <input type="text" name="adresse" id="clientAdresse" class="form-input" placeholder="Ex: Douala, Akwa">
+                    </div>
                 </div>
             </div>
 
@@ -365,6 +372,7 @@ document.addEventListener('DOMContentLoaded', function() {
     const clientPieceNum = document.getElementById('clientPieceNum');
     const clientTypePiece = document.getElementById('clientTypePiece');
     const clientNationalite = document.getElementById('clientNationalite');
+    const clientProfession = document.getElementById('clientProfession');
     const clientAdresse = document.getElementById('clientAdresse');
     const clientEmail = document.getElementById('clientEmail');
     
@@ -400,6 +408,7 @@ document.addEventListener('DOMContentLoaded', function() {
             }
 
             clientNationalite.value = opt.getAttribute('data-nationalite') || 'Camerounaise';
+            if (clientProfession) clientProfession.value = opt.getAttribute('data-profession') || '';
             clientAdresse.value = opt.getAttribute('data-adresse') || '';
             clientEmail.value = opt.getAttribute('data-email') || '';
 
@@ -432,6 +441,7 @@ document.addEventListener('DOMContentLoaded', function() {
             clientPieceNum.value = '';
             clientTypePiece.value = 'CNI';
             clientNationalite.value = 'Camerounaise';
+            if (clientProfession) clientProfession.value = '';
             clientAdresse.value = '';
             clientEmail.value = '';
 
@@ -585,6 +595,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     type_piece: clientTypePiece ? clientTypePiece.value : 'CNI',
                     numero_piece: clientPieceNum ? clientPieceNum.value.trim() : '',
                     email: clientEmail ? clientEmail.value.trim() : '',
+                    profession: clientProfession ? clientProfession.value.trim() : '',
                     adresse: clientAdresse ? clientAdresse.value.trim() : '',
                     type_sejour: (formuleSieste && formuleSieste.checked) ? 'sieste' : 'nuitee',
                     est_pour_tiers: checkTiers ? checkTiers.checked : false,
@@ -605,6 +616,9 @@ document.addEventListener('DOMContentLoaded', function() {
 
                 saveOfflineCheckin(checkinData).then(function(saved) {
                     if (saved) {
+                        if (typeof setRoomOverride === 'function' && checkinData.id_chambre) {
+                            setRoomOverride(checkinData.id_chambre, 'occupee');
+                        }
                         showHotelToast('🎉 Arrivée et encaissement enregistrés avec succès en local (Mode Hors-Ligne) !', 'success');
                         printHotelOfflineReceipt(saved);
                         expressForm.reset();

@@ -10,7 +10,10 @@ require_once '../../includes/functions.php';
 require_once '../../includes/auth.php';
 
 require_login();
-require_admin(); // Réservé à l'administrateur / Patron
+if (!is_supervisor()) {
+    set_flash('error', 'Accès réservé à la Direction et au Chef de Réception.');
+    redirect('/dashboard.php');
+}
 
 // Filtres
 $filtre_periode = $_GET['periode'] ?? 'aujourdhui';
@@ -73,35 +76,44 @@ foreach ($utilisateurs as $u) {
     $dates_travaillees = $stmt_days->fetchAll(PDO::FETCH_COLUMN);
     $nb_jours_travail  = count($dates_travaillees);
 
-    // Total Encaissé
+    // Total Encaissé (Toutes voies via mouvements_caisse)
     $stmt_enc = $pdo->prepare("
-        SELECT COALESCE(SUM(montant_final), 0) FROM factures 
-        WHERE id_receptionniste = ? AND date_emission BETWEEN ? AND ? AND statut_paiement IN ('payee', 'partielle')
+        SELECT COALESCE(SUM(montant), 0) FROM mouvements_caisse 
+        WHERE id_utilisateur = ? AND type_mouvement = 'entree' AND date_mouvement BETWEEN ? AND ?
     ");
     $stmt_enc->execute([$uid, $date_debut, $date_fin]);
     $encaisse = (float)$stmt_enc->fetchColumn();
 
-    // Dépenses de fonctionnement (hors versement patron)
+    // Encaissé en Espèces uniquement (pour le tiroir physique)
+    $stmt_enc_esp = $pdo->prepare("
+        SELECT COALESCE(SUM(montant), 0) FROM mouvements_caisse 
+        WHERE id_utilisateur = ? AND type_mouvement = 'entree' AND mode_paiement = 'especes' AND date_mouvement BETWEEN ? AND ?
+    ");
+    $stmt_enc_esp->execute([$uid, $date_debut, $date_fin]);
+    $encaisse_esp = (float)$stmt_enc_esp->fetchColumn();
+
+    // Dépenses de fonctionnement en espèces (hors versement patron)
     $stmt_dep = $pdo->prepare("
-        SELECT COALESCE(SUM(montant), 0) FROM sorties_caisse 
-        WHERE id_utilisateur = ? AND date_sortie BETWEEN ? AND ? AND categorie != 'versement_patron'
+        SELECT COALESCE(SUM(montant), 0) FROM mouvements_caisse 
+        WHERE id_utilisateur = ? AND type_mouvement = 'sortie' AND mode_paiement = 'especes' 
+          AND date_mouvement BETWEEN ? AND ? AND categorie NOT IN ('versement_patron', 'prelevement_patron')
     ");
     $stmt_dep->execute([$uid, $date_debut, $date_fin]);
     $depense_fonctionnement = (float)$stmt_dep->fetchColumn();
 
     // Versements remis au Boss
     $stmt_vb = $pdo->prepare("
-        SELECT COALESCE(SUM(montant), 0) FROM sorties_caisse 
-        WHERE id_utilisateur = ? AND date_sortie BETWEEN ? AND ? AND categorie = 'versement_patron'
+        SELECT COALESCE(SUM(montant), 0) FROM mouvements_caisse 
+        WHERE id_utilisateur = ? AND type_mouvement = 'sortie' AND date_mouvement BETWEEN ? AND ? AND categorie = 'versement_patron'
     ");
     $stmt_vb->execute([$uid, $date_debut, $date_fin]);
     $verse_au_boss = (float)$stmt_vb->fetchColumn();
 
-    // Total sorties
+    // Total sorties espèces
     $total_sorties = $depense_fonctionnement + $verse_au_boss;
 
     // Espèces physiques restantes dans le tiroir-caisse de la caissière
-    $especes_en_main = $encaisse - $total_sorties;
+    $especes_en_main = max(0, $encaisse_esp - $total_sorties);
 
     // Nombre de Ménages Validés
     $stmt_men = $pdo->prepare("

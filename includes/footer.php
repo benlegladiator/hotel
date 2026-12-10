@@ -34,30 +34,40 @@
             </div>
 
             <!-- KPIs -->
-            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:14px; margin-bottom:22px;">
-                <div style="background:#ecfdf5; border:1px solid #a7f3d0; border-radius:14px; padding:14px; text-align:center;">
-                    <div style="font-size:11px; font-weight:700; color:#047857; text-transform:uppercase;">💵 Espèces Hors-Ligne</div>
-                    <div id="hotelOfflineCashTotal" style="font-size:20px; font-weight:800; color:#065f46; margin-top:4px;">0 FCFA</div>
-                    <div style="font-size:10px; color:#047857;">Encaissé physiquement au desk</div>
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(160px, 1fr)); gap:12px; margin-bottom:22px;">
+                <div style="background:#ecfdf5; border:1px solid #a7f3d0; border-radius:14px; padding:12px; text-align:center;">
+                    <div style="font-size:11px; font-weight:700; color:#047857; text-transform:uppercase;">💵 Espèces Net Caisse</div>
+                    <div id="hotelOfflineCashTotal" style="font-size:18px; font-weight:800; color:#065f46; margin-top:4px;">0 FCFA</div>
+                    <div style="font-size:10px; color:#047857;">Physique en caisse</div>
                 </div>
-                <div style="background:#eef2ff; border:1px solid #c7d2fe; border-radius:14px; padding:14px; text-align:center;">
+                <div style="background:#eef2ff; border:1px solid #c7d2fe; border-radius:14px; padding:12px; text-align:center;">
                     <div style="font-size:11px; font-weight:700; color:#4338ca; text-transform:uppercase;">💳 Total Encaissé</div>
-                    <div id="hotelOfflineGlobalTotal" style="font-size:20px; font-weight:800; color:#3730a3; margin-top:4px;">0 FCFA</div>
-                    <div style="font-size:10px; color:#4338ca;">Tous modes confondus</div>
+                    <div id="hotelOfflineGlobalTotal" style="font-size:18px; font-weight:800; color:#3730a3; margin-top:4px;">0 FCFA</div>
+                    <div style="font-size:10px; color:#4338ca;">Arrivées + Prolongations</div>
                 </div>
-                <div style="background:#fffbeb; border:1px solid #fde68a; border-radius:14px; padding:14px; text-align:center;">
-                    <div style="font-size:11px; font-weight:700; color:#b45309; text-transform:uppercase;">⏳ En attente de synchro</div>
-                    <div id="hotelOfflineCount" style="font-size:20px; font-weight:800; color:#92400e; margin-top:4px;">0</div>
-                    <div style="font-size:10px; color:#b45309;">Arrivée(s) locale(s)</div>
+                <div style="background:#fff1f2; border:1px solid #fecdd3; border-radius:14px; padding:12px; text-align:center;">
+                    <div style="font-size:11px; font-weight:700; color:#be123c; text-transform:uppercase;">💸 Dépenses Sorties</div>
+                    <div id="hotelOfflineDepensesTotal" style="font-size:18px; font-weight:800; color:#9f1239; margin-top:4px;">0 FCFA</div>
+                    <div style="font-size:10px; color:#be123c;">Sorties / Déversements</div>
+                </div>
+                <div style="background:#fffbeb; border:1px solid #fde68a; border-radius:14px; padding:12px; text-align:center;">
+                    <div style="font-size:11px; font-weight:700; color:#b45309; text-transform:uppercase;">⏳ En attente</div>
+                    <div id="hotelOfflineCount" style="font-size:18px; font-weight:800; color:#92400e; margin-top:4px;">0</div>
+                    <div style="font-size:10px; color:#b45309;">Opération(s) locale(s)</div>
                 </div>
             </div>
 
             <!-- Titre & Bouton Synchro -->
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-                <h4 style="margin:0; font-size:14px; font-weight:700; color:#0f172a;">Arrivées enregistrées localement</h4>
-                <button type="button" id="hotelManualSyncBtn" onclick="triggerHotelManualSync()" style="background:#1e1b4b; color:#ffffff; border:none; border-radius:8px; padding:6px 14px; font-size:12px; font-weight:700; cursor:pointer;">
-                    ⚡ Synchroniser Maintenant
-                </button>
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
+                <h4 style="margin:0; font-size:14px; font-weight:700; color:#0f172a;">Opérations enregistrées hors-ligne</h4>
+                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                    <button type="button" onclick="printHotelOfflineJournal()" style="background:#059669; color:#ffffff; border:none; border-radius:8px; padding:7px 14px; font-size:12px; font-weight:700; cursor:pointer;">
+                        🖨️ Imprimer Caisse Hors-Ligne
+                    </button>
+                    <button type="button" id="hotelManualSyncBtn" onclick="triggerHotelManualSync()" style="background:#1e1b4b; color:#ffffff; border:none; border-radius:8px; padding:7px 16px; font-size:12px; font-weight:700; cursor:pointer;">
+                        ⚡ Synchroniser Tout Maintenant
+                    </button>
+                </div>
             </div>
 
             <!-- Table -->
@@ -65,10 +75,10 @@
                 <table style="width:100%; border-collapse:collapse; font-size:12px; text-align:left;">
                     <thead style="background:#f8fafc; border-bottom:1px solid #e2e8f0; color:#475569;">
                         <tr>
-                            <th style="padding:10px 12px;">Réf & Heure</th>
-                            <th style="padding:10px 12px;">Client</th>
-                            <th style="padding:10px 12px;">Chambre</th>
-                            <th style="padding:10px 12px; text-align:right;">Encaissé</th>
+                            <th style="padding:10px 12px;">Opération & Réf</th>
+                            <th style="padding:10px 12px;">Client / Détail</th>
+                            <th style="padding:10px 12px;">Chambre / Motif</th>
+                            <th style="padding:10px 12px; text-align:right;">Montant</th>
                             <th style="padding:10px 12px; text-align:center;">Actions</th>
                         </tr>
                     </thead>
@@ -79,7 +89,7 @@
             </div>
 
             <div id="hotelOfflineEmptyState" style="text-align:center; padding:30px 10px; color:#64748b; font-size:13px;">
-                🎉 Toutes vos arrivées locales sont synchronisées avec le serveur central !
+                🎉 Toutes vos opérations locales sont synchronisées avec le serveur central !
             </div>
 
         </div>
@@ -167,6 +177,6 @@ window.addEventListener('scroll', function() {
 });
 </script>
 
-<script src="<?= BASE_URL ?>/assets/js/main.js?v=<?= time() ?>"></script>
+<script src="<?= BASE_URL ?>/assets/js/main.js?v=20261210"></script>
 </body>
 </html>

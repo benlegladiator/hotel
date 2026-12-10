@@ -11,46 +11,74 @@ require_login();
 $current_u = current_user();
 $user_id   = $current_u['id'];
 $is_boss   = is_admin();
+$is_chef   = is_chef_receptionniste();
+$is_sup    = is_supervisor();
 $today     = date('Y-m-d');
 
-// ── 1. Statistiques Financières du Jour ──────────────────────
-// Entrées aujourd'hui (Recettes séjours)
+// ── 1. Statistiques Financières du Jour (Via Mouvements Caisse) ──
+// Entrées aujourd'hui (Toutes voies confondues)
 $stmt_in = $pdo->prepare("
-    SELECT COALESCE(SUM(montant_final), 0) FROM factures 
-    WHERE date_emission = ? AND statut_paiement IN ('payee', 'partielle')
+    SELECT COALESCE(SUM(montant), 0) FROM mouvements_caisse 
+    WHERE type_mouvement = 'entree' AND date_mouvement = ?
 ");
 $stmt_in->execute([$today]);
 $entrees_today = (float)$stmt_in->fetchColumn();
 
-// Sorties aujourd'hui (Dépenses courantes + versements)
+// Sorties aujourd'hui (Toutes dépenses + versements)
 $stmt_out = $pdo->prepare("
-    SELECT COALESCE(SUM(montant), 0) FROM sorties_caisse 
-    WHERE date_sortie = ?
+    SELECT COALESCE(SUM(montant), 0) FROM mouvements_caisse 
+    WHERE type_mouvement = 'sortie' AND date_mouvement = ?
 ");
 $stmt_out->execute([$today]);
 $sorties_today = (float)$stmt_out->fetchColumn();
 
+// Détail Espèces vs Mobile Money du jour
+$stmt_esp_in = $pdo->prepare("
+    SELECT COALESCE(SUM(montant), 0) FROM mouvements_caisse 
+    WHERE type_mouvement = 'entree' AND mode_paiement = 'especes' AND date_mouvement = ?
+");
+$stmt_esp_in->execute([$today]);
+$entrees_especes_today = (float)$stmt_esp_in->fetchColumn();
+
+$stmt_esp_out = $pdo->prepare("
+    SELECT COALESCE(SUM(montant), 0) FROM mouvements_caisse 
+    WHERE type_mouvement = 'sortie' AND mode_paiement = 'especes' AND date_mouvement = ?
+");
+$stmt_esp_out->execute([$today]);
+$sorties_especes_today = (float)$stmt_esp_out->fetchColumn();
+
+$tiroir_especes_today = $entrees_especes_today - $sorties_especes_today;
+
+$stmt_momo = $pdo->prepare("
+    SELECT COALESCE(SUM(montant), 0) FROM mouvements_caisse 
+    WHERE type_mouvement = 'entree' AND mode_paiement = 'mobile' AND date_mouvement = ?
+");
+$stmt_momo->execute([$today]);
+$momo_today = (float)$stmt_momo->fetchColumn();
+
 $solde_net_today = $entrees_today - $sorties_today;
 
-// ── 2. Statistiques Trésorerie Globale (Spécifique Boss) ─────
-if ($is_boss) {
-    // Total versements remis au Boss par les réceptionnistes
-    $total_versements_boss = (float)$pdo->query("
-        SELECT COALESCE(SUM(montant), 0) FROM sorties_caisse 
-        WHERE categorie = 'versement_patron'
-    ")->fetchColumn();
+// ── 2. Statistiques Trésorerie Globale (Boss & Chef Réceptionniste) ─────
+if ($is_sup) {
+    if ($is_boss) {
+        // Total versements remis au Boss par les réceptionnistes
+        $total_versements_boss = (float)$pdo->query("
+            SELECT COALESCE(SUM(montant), 0) FROM mouvements_caisse 
+            WHERE categorie = 'versement_patron'
+        ")->fetchColumn();
 
-    // Total retraits personnels effectués par le Boss (sorties privées / prélèvements patron)
-    $total_retraits_boss = (float)$pdo->query("
-        SELECT COALESCE(SUM(montant), 0) FROM sorties_caisse 
-        WHERE categorie = 'prelevement_patron' 
-           OR (id_utilisateur = 1 AND (categorie = 'autre' OR libelle LIKE '%prélèvement%' OR libelle LIKE '%retrait patron%'))
-    ")->fetchColumn();
+        // Total retraits personnels effectués par le Boss (sorties privées / prélèvements patron)
+        $total_retraits_boss = (float)$pdo->query("
+            SELECT COALESCE(SUM(montant), 0) FROM mouvements_caisse 
+            WHERE categorie = 'prelevement_patron' 
+               OR (id_utilisateur = 1 AND (categorie = 'depense' OR categorie = 'autre') AND (libelle LIKE '%prélèvement%' OR libelle LIKE '%retrait patron%'))
+        ")->fetchColumn();
 
-    // Solde net physique du Coffre du Boss
-    $caisse_boss_total = max(0, $total_versements_boss - $total_retraits_boss);
+        // Solde net physique du Coffre du Boss
+        $caisse_boss_total = max(0, $total_versements_boss - $total_retraits_boss);
+    }
 
-    // Décomposition précise par réceptionniste (Qui détient combien actuellement ?)
+    // Décomposition précise par réceptionniste (Qui détient combien en espèces physiques ?)
     $stmt_rep = $pdo->query("
         SELECT 
             u.id, 
@@ -58,49 +86,105 @@ if ($is_boss) {
             u.prenom, 
             u.role,
             u.identifiant,
-            COALESCE(rec.total_encaisse, 0) as total_encaisse,
+            COALESCE(rec_esp.total_esp_encaisse, 0) as total_esp_encaisse,
+            COALESCE(rec_momo.total_momo_encaisse, 0) as total_momo_encaisse,
+            COALESCE(rec_all.total_encaisse, 0) as total_encaisse,
             COALESCE(rec_today.today_encaisse, 0) as today_encaisse,
-            COALESCE(dep.total_depenses, 0) as total_depenses,
-            COALESCE(vers.total_verse_boss, 0) as total_verse_boss
+            COALESCE(dep_esp.total_depenses_esp, 0) as total_depenses_esp,
+            COALESCE(vers_esp.total_verse_boss_esp, 0) as total_verse_boss_esp
         FROM utilisateurs u
         LEFT JOIN (
-            SELECT id_receptionniste, SUM(montant_final) as total_encaisse 
-            FROM factures 
-            WHERE statut_paiement IN ('payee', 'partielle') 
-            GROUP BY id_receptionniste
-        ) rec ON rec.id_receptionniste = u.id
-        LEFT JOIN (
-            SELECT id_receptionniste, SUM(montant_final) as today_encaisse 
-            FROM factures 
-            WHERE statut_paiement IN ('payee', 'partielle') AND date_emission = CURDATE()
-            GROUP BY id_receptionniste
-        ) rec_today ON rec_today.id_receptionniste = u.id
-        LEFT JOIN (
-            SELECT id_utilisateur, SUM(montant) as total_depenses 
-            FROM sorties_caisse 
-            WHERE categorie NOT IN ('versement_patron', 'prelevement_patron')
+            SELECT id_utilisateur, SUM(montant) as total_esp_encaisse 
+            FROM mouvements_caisse 
+            WHERE type_mouvement = 'entree' AND mode_paiement = 'especes'
             GROUP BY id_utilisateur
-        ) dep ON dep.id_utilisateur = u.id
+        ) rec_esp ON rec_esp.id_utilisateur = u.id
         LEFT JOIN (
-            SELECT id_utilisateur, SUM(montant) as total_verse_boss 
-            FROM sorties_caisse 
-            WHERE categorie = 'versement_patron'
+            SELECT id_utilisateur, SUM(montant) as total_momo_encaisse 
+            FROM mouvements_caisse 
+            WHERE type_mouvement = 'entree' AND mode_paiement = 'mobile'
             GROUP BY id_utilisateur
-        ) vers ON vers.id_utilisateur = u.id
-        WHERE u.actif = 1 AND (u.role IN ('receptionniste', 'chef_receptionniste') OR rec.total_encaisse > 0)
+        ) rec_momo ON rec_momo.id_utilisateur = u.id
+        LEFT JOIN (
+            SELECT id_utilisateur, SUM(montant) as total_encaisse 
+            FROM mouvements_caisse 
+            WHERE type_mouvement = 'entree'
+            GROUP BY id_utilisateur
+        ) rec_all ON rec_all.id_utilisateur = u.id
+        LEFT JOIN (
+            SELECT id_utilisateur, SUM(montant) as today_encaisse 
+            FROM mouvements_caisse 
+            WHERE type_mouvement = 'entree' AND date_mouvement = CURDATE()
+            GROUP BY id_utilisateur
+        ) rec_today ON rec_today.id_utilisateur = u.id
+        LEFT JOIN (
+            SELECT id_utilisateur, SUM(montant) as total_depenses_esp 
+            FROM mouvements_caisse 
+            WHERE type_mouvement = 'sortie' AND mode_paiement = 'especes' AND categorie NOT IN ('versement_patron', 'prelevement_patron')
+            GROUP BY id_utilisateur
+        ) dep_esp ON dep_esp.id_utilisateur = u.id
+        LEFT JOIN (
+            SELECT id_utilisateur, SUM(montant) as total_verse_boss_esp 
+            FROM mouvements_caisse 
+            WHERE type_mouvement = 'sortie' AND categorie = 'versement_patron'
+            GROUP BY id_utilisateur
+        ) vers_esp ON vers_esp.id_utilisateur = u.id
+        WHERE u.actif = 1 AND (u.role IN ('receptionniste', 'chef_receptionniste') OR rec_all.total_encaisse > 0)
         ORDER BY u.nom ASC
     ");
 
     $receptionnistes_treso = [];
     $especes_caissieres_total = 0;
     while ($r = $stmt_rep->fetch()) {
-        $r_solde_main = max(0, (float)$r['total_encaisse'] - (float)$r['total_depenses'] - (float)$r['total_verse_boss']);
+        $r_solde_main = max(0, (float)$r['total_esp_encaisse'] - (float)$r['total_depenses_esp'] - (float)$r['total_verse_boss_esp']);
         $r['solde_en_main'] = $r_solde_main;
         $especes_caissieres_total += $r_solde_main;
         $receptionnistes_treso[] = $r;
     }
 
-    $solde_total_tresorerie = $caisse_boss_total + $especes_caissieres_total;
+    if ($is_boss) {
+        $solde_total_tresorerie = $caisse_boss_total + $especes_caissieres_total;
+    }
+}
+
+if (!$is_boss) {
+    // Calcul spécifique pour la caissière ou chef réceptionniste connecté(e) (Tiroir physique & MoMo)
+    $stmt_u_esp_in = $pdo->prepare("
+        SELECT COALESCE(SUM(montant), 0) FROM mouvements_caisse 
+        WHERE id_utilisateur = ? AND type_mouvement = 'entree' AND mode_paiement = 'especes'
+    ");
+    $stmt_u_esp_in->execute([$user_id]);
+    $u_esp_in = (float)$stmt_u_esp_in->fetchColumn();
+
+    $stmt_u_esp_out = $pdo->prepare("
+        SELECT COALESCE(SUM(montant), 0) FROM mouvements_caisse 
+        WHERE id_utilisateur = ? AND type_mouvement = 'sortie' AND mode_paiement = 'especes'
+    ");
+    $stmt_u_esp_out->execute([$user_id]);
+    $u_esp_out = (float)$stmt_u_esp_out->fetchColumn();
+
+    $mon_tiroir_physique = max(0, $u_esp_in - $u_esp_out);
+
+    $stmt_u_today_in = $pdo->prepare("
+        SELECT COALESCE(SUM(montant), 0) FROM mouvements_caisse 
+        WHERE id_utilisateur = ? AND type_mouvement = 'entree' AND date_mouvement = ?
+    ");
+    $stmt_u_today_in->execute([$user_id, $today]);
+    $u_today_in = (float)$stmt_u_today_in->fetchColumn();
+
+    $stmt_u_today_out = $pdo->prepare("
+        SELECT COALESCE(SUM(montant), 0) FROM mouvements_caisse 
+        WHERE id_utilisateur = ? AND type_mouvement = 'sortie' AND date_mouvement = ?
+    ");
+    $stmt_u_today_out->execute([$user_id, $today]);
+    $u_today_out = (float)$stmt_u_today_out->fetchColumn();
+
+    $stmt_u_today_momo = $pdo->prepare("
+        SELECT COALESCE(SUM(montant), 0) FROM mouvements_caisse 
+        WHERE id_utilisateur = ? AND type_mouvement = 'entree' AND mode_paiement = 'mobile' AND date_mouvement = ?
+    ");
+    $stmt_u_today_momo->execute([$user_id, $today]);
+    $u_today_momo = (float)$stmt_u_today_momo->fetchColumn();
 }
 
 // ── 3. Statut des Chambres & Taux d'Occupation ───────────────
@@ -432,10 +516,83 @@ require_once INCLUDES_PATH . '/header.php';
     <?php else: ?>
 
         <!-- ── 1. CARTE CAISSE GUICHET ÉPURÉE ALMA HOTEL (CLAIR & COMPACT) ── -->
+        <?php if ($is_chef): 
+            $autres_caisses_total = max(0, ($especes_caissieres_total ?? 0) - ($mon_tiroir_physique ?? 0));
+        ?>
+        <div class="alma-tresorerie-card" style="border-top: 4px solid #f59e0b;">
+            <div class="alma-tresorerie-header">
+                <div class="alma-tresorerie-title">
+                    <span>👑</span> <span>Caisse Globale Combinée &bull; Chef Réception</span>
+                </div>
+                <button type="button" onclick="toggleOmBalance()" id="omToggleBtn" class="alma-btn-eye">
+                    <span id="omToggleIcon">👁️</span> <span id="omToggleText">Masquer</span>
+                </button>
+            </div>
+
+            <div class="alma-tresorerie-amount" id="omHeroAmount" onclick="toggleTresoDetails()" style="cursor: pointer; display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap;" title="Cliquez pour voir le détail par réceptionniste">
+                <span><?= format_prix($especes_caissieres_total ?? 0) ?></span>
+                <span style="font-size: 11.5px; font-weight: 700; color: #4f46e5; text-decoration: underline;">(Détail caisses ▾)</span>
+            </div>
+
+            <div class="alma-tresorerie-pills">
+                <div class="alma-pill-badge" style="border-left: 3px solid #10b981;">
+                    <span>💵</span> Mon Tiroir : <strong id="omSubBoss" style="color: #065f46;"><?= format_prix($mon_tiroir_physique ?? 0) ?></strong>
+                </div>
+                <div class="alma-pill-badge" style="border-left: 3px solid #f59e0b;">
+                    <span>👥</span> Autres Caisses : <strong id="omSubGuichet" style="color: #b45309;"><?= format_prix($autres_caisses_total) ?></strong>
+                </div>
+                <?php if (($u_today_momo ?? 0) > 0): ?>
+                    <div class="alma-pill-badge" style="border-left: 3px solid #6366f1;">
+                        <span>📱</span> Mon MoMo (Jour) : <strong style="color: #4338ca;"><?= format_prix($u_today_momo) ?></strong>
+                    </div>
+                <?php endif; ?>
+            </div>
+
+            <!-- ── Accordéon Répartition des Caisses Combinées ── -->
+            <div onclick="toggleTresoDetails()" id="btnToggleTreso" style="margin-top: 10px; padding: 8px 12px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; display: flex; justify-content: space-between; align-items: center; cursor: pointer; user-select: none;">
+                <div style="font-size: 12px; font-weight: 700; color: #334155; display: flex; align-items: center; gap: 6px;">
+                    <span>👥</span> <span>Détail des Caisses Réunies (À transférer au Boss)</span>
+                </div>
+                <div style="display: flex; align-items: center; gap: 6px;">
+                    <span style="font-size: 11px; color: #64748b; font-weight: 600;"><?= count($receptionnistes_treso ?? []) ?> agents</span>
+                    <span id="tresoChevron" style="font-size: 11px; color: #4f46e5; transition: transform 0.25s ease;">▼</span>
+                </div>
+            </div>
+
+            <div id="tresoDetailsContent" style="display: none; margin-top: 12px; padding-top: 12px; border-top: 1.5px dashed #e2e8f0;">
+                <div style="display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px;">
+                    <?php foreach (($receptionnistes_treso ?? []) as $rep): 
+                        $has_cash = ($rep['solde_en_main'] > 0);
+                    ?>
+                        <div style="background: <?= $has_cash ? '#ffffff' : '#f8fafc' ?>; border: 1.5px solid <?= $has_cash ? '#bbf7d0' : '#e2e8f0' ?>; border-radius: 10px; padding: 8px 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px;">
+                            <div>
+                                <div style="font-size: 13px; font-weight: 800; color: #0f172a;">
+                                    <?= h($rep['prenom'] . ' ' . $rep['nom']) ?>
+                                    <?= ((int)$rep['id'] === (int)$user_id) ? '<span style="font-size:10px; background:#e0e7ff; color:#3730a3; padding:1px 6px; border-radius:8px; margin-left:4px;">Moi</span>' : '' ?>
+                                </div>
+                                <div style="font-size: 10.5px; color: #64748b;">
+                                    <?= $rep['role'] === 'chef_receptionniste' ? 'Chef Réception' : 'Réceptionniste' ?>
+                                </div>
+                            </div>
+                            <div class="rep-cash-amount" style="font-size: 14px; font-weight: 800; color: <?= $has_cash ? '#059669' : '#94a3b8' ?>;" data-real="<?= format_prix($rep['solde_en_main']) ?>">
+                                <?= format_prix($rep['solde_en_main']) ?>
+                            </div>
+                        </div>
+                    <?php endforeach; ?>
+                </div>
+
+                <?php if (($especes_caissieres_total ?? 0) > 0): ?>
+                    <a href="<?= BASE_URL ?>/modules/comptabilite/transfert_boss.php?mode=combine" class="btn" style="width: 100%; background: #d97706; color: #ffffff; font-weight: 800; border-radius: 10px; padding: 10px 14px; text-align: center; display: block; box-shadow: 0 3px 10px rgba(217,119,6,0.25);">
+                        👑 Transférer la Caisse Combinée au Boss (<?= format_prix($especes_caissieres_total) ?>)
+                    </a>
+                <?php endif; ?>
+            </div>
+        </div>
+        <?php else: ?>
         <div class="alma-tresorerie-card">
             <div class="alma-tresorerie-header">
                 <div class="alma-tresorerie-title">
-                    <span>💵</span> <span>Caisse Guichet &bull; Mon Tiroir</span>
+                    <span>💵</span> <span>Caisse Guichet &bull; Mon Tiroir Espèces</span>
                 </div>
                 <button type="button" onclick="toggleOmBalance()" id="omToggleBtn" class="alma-btn-eye">
                     <span id="omToggleIcon">👁️</span> <span id="omToggleText">Masquer</span>
@@ -443,18 +600,24 @@ require_once INCLUDES_PATH . '/header.php';
             </div>
 
             <div class="alma-tresorerie-amount" id="omHeroAmount">
-                <?= format_prix($solde_net_today) ?>
+                <?= format_prix($mon_tiroir_physique ?? $solde_net_today) ?>
             </div>
 
             <div class="alma-tresorerie-pills">
                 <div class="alma-pill-badge" style="border-left: 3px solid #10b981;">
-                    <span>🟢</span> Entrées : <strong id="omSubBoss" style="color: #065f46;"><?= format_prix($entrees_today) ?></strong>
+                    <span>🟢</span> Reçu : <strong id="omSubBoss" style="color: #065f46;"><?= format_prix($u_today_in ?? $entrees_today) ?></strong>
                 </div>
                 <div class="alma-pill-badge" style="border-left: 3px solid #ef4444;">
-                    <span>🔴</span> Sorties : <strong id="omSubGuichet" style="color: #991b1b;"><?= format_prix($sorties_today) ?></strong>
+                    <span>🔴</span> Dépenses/Remises : <strong id="omSubGuichet" style="color: #991b1b;"><?= format_prix($u_today_out ?? $sorties_today) ?></strong>
                 </div>
+                <?php if (($u_today_momo ?? 0) > 0): ?>
+                    <div class="alma-pill-badge" style="border-left: 3px solid #6366f1;">
+                        <span>📱</span> Mobile Money : <strong style="color: #4338ca;"><?= format_prix($u_today_momo) ?></strong>
+                    </div>
+                <?php endif; ?>
             </div>
         </div>
+        <?php endif; ?>
 
         <!-- ── 2. BANNIÈRE HORIZONTALE OCCUPATION COMPACTE ── -->
         <a href="<?= BASE_URL ?>/modules/chambres/list.php" class="hotel-occupation-bar">
@@ -747,9 +910,9 @@ require_once INCLUDES_PATH . '/header.php';
 <script>
 // ── Bascule Masquer / Afficher le Solde Style Orange Money ──
 let isOmBalanceHidden = false;
-const realOmHeroAmount = <?= json_encode($is_boss ? format_prix($solde_total_tresorerie ?? 0) : format_prix($solde_net_today ?? 0)) ?>;
-const realOmSubBoss    = <?= json_encode($is_boss ? format_prix($caisse_boss_total ?? 0) : format_prix($entrees_today ?? 0)) ?>;
-const realOmSubGuichet = <?= json_encode($is_boss ? format_prix($especes_caissieres_total ?? 0) : format_prix($sorties_today ?? 0)) ?>;
+const realOmHeroAmount = <?= json_encode($is_boss ? format_prix($solde_total_tresorerie ?? 0) : ($is_chef ? format_prix($especes_caissieres_total ?? 0) : format_prix($mon_tiroir_physique ?? 0))) ?>;
+const realOmSubBoss    = <?= json_encode($is_boss ? format_prix($caisse_boss_total ?? 0) : ($is_chef ? format_prix($mon_tiroir_physique ?? 0) : format_prix($u_today_in ?? 0))) ?>;
+const realOmSubGuichet = <?= json_encode($is_boss ? format_prix($especes_caissieres_total ?? 0) : ($is_chef ? format_prix($autres_caisses_total ?? 0) : format_prix($u_today_out ?? 0))) ?>;
 
 function toggleOmBalance() {
     isOmBalanceHidden = !isOmBalanceHidden;

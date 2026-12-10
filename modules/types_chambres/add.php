@@ -21,17 +21,22 @@ require_once INCLUDES_PATH . '/header.php';
             <div class="form-grid-2">
                 <div class="form-group">
                     <label class="form-label" for="nom">Nom *</label>
-                    <input type="text" id="nom" name="nom" class="form-control" required>
-                </div>
-                
-                <div class="form-group">
-                    <label class="form-label" for="prix_nuit">Prix / Nuit *</label>
-                    <input type="number" step="0.01" id="prix_nuit" name="prix_nuit" class="form-control" required>
+                    <input type="text" id="nom" name="nom" class="form-control" required placeholder="Ex: Standard, Confort, Suite">
                 </div>
 
                 <div class="form-group">
                     <label class="form-label" for="capacite">Capacité *</label>
-                    <input type="number" id="capacite" name="capacite" class="form-control" required>
+                    <input type="number" id="capacite" name="capacite" class="form-control" value="2" required>
+                </div>
+                
+                <div class="form-group">
+                    <label class="form-label" for="prix_nuit">🌙 Prix / Nuit (FCFA) *</label>
+                    <input type="number" step="0.01" id="prix_nuit" name="prix_nuit" class="form-control" required placeholder="Ex: 15000" style="font-weight:700; color:#4f46e5;">
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="prix_sieste">⚡ Prix / Sieste - Passage (FCFA) *</label>
+                    <input type="number" step="0.01" id="prix_sieste" name="prix_sieste" class="form-control" value="10000" required placeholder="Ex: 10000" style="font-weight:700; color:#d97706;">
                 </div>
             </div>
 

@@ -18,20 +18,20 @@ $accent = get_user_accent();
     <meta name="description" content="Alma Hotel — Système de gestion hôtelière & caisse">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="manifest" href="<?= BASE_URL ?>/manifest.json" crossorigin="use-credentials">
-    <link rel="icon" type="image/png" sizes="32x32" href="<?= BASE_URL ?>/assets/img/pwa/favicon-32x32.png">
-    <link rel="icon" type="image/png" href="<?= BASE_URL ?>/assets/img/pwa/favicon.png">
-    <link rel="shortcut icon" href="<?= BASE_URL ?>/favicon.ico">
-    <link rel="apple-touch-icon" href="<?= BASE_URL ?>/assets/img/pwa/apple-touch-icon.png">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+    <link rel="manifest" href="<?= BASE_URL ?>/manifest.json?v=20261210">
+    <link rel="icon" type="image/png" sizes="32x32" href="<?= BASE_URL ?>/assets/img/pwa/alma-hotel-favicon-32x32.png?v=20261119">
+    <link rel="icon" type="image/png" href="<?= BASE_URL ?>/assets/img/pwa/alma-hotel-favicon.png?v=20261119">
+    <link rel="shortcut icon" href="<?= BASE_URL ?>/favicon.ico?v=20261119">
+    <link rel="apple-touch-icon" href="<?= BASE_URL ?>/assets/img/pwa/alma-hotel-apple-touch-icon.png?v=20261119">
     <meta name="theme-color" content="#1e1b4b">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <link rel="stylesheet" href="<?= BASE_URL ?>/assets/css/style.css?v=<?= time() ?>">
-    <link rel="stylesheet" href="<?= BASE_URL ?>/assets/css/print.css?v=<?= time() ?>">
+    <link rel="stylesheet" href="<?= BASE_URL ?>/assets/css/style.css?v=20261210">
+    <link rel="stylesheet" href="<?= BASE_URL ?>/assets/css/print.css?v=20261210">
     <script>window.HOTEL_BASE_URL = '<?= BASE_URL ?>';</script>
-    <script src="<?= BASE_URL ?>/assets/js/hotel-offline-sync.js?v=<?= time() ?>"></script>
+    <script src="<?= BASE_URL ?>/assets/js/hotel-offline-sync.js?v=20261210" defer></script>
 </head>
 <body data-theme="<?= h($theme) ?>" data-accent="<?= h($accent) ?>">
 <div class="app-layout">

@@ -37,6 +37,7 @@ $telephone      = trim($_POST['telephone'] ?? '');
 $type_piece     = trim($_POST['type_piece'] ?? 'CNI');
 $numero_piece   = trim($_POST['numero_piece'] ?? '');
 $nationalite    = trim($_POST['nationalite'] ?? 'Camerounaise');
+$profession     = trim($_POST['profession'] ?? '');
 $adresse        = trim($_POST['adresse'] ?? '');
 $email          = trim($_POST['email'] ?? '');
 $type_sejour    = in_array($_POST['type_sejour'] ?? '', ['nuitee', 'sieste']) ? $_POST['type_sejour'] : 'nuitee';
@@ -77,6 +78,7 @@ try {
                 UPDATE clients 
                 SET date_naissance = IF(? IS NOT NULL, ?, date_naissance),
                     lieu_naissance = IF(? != '', ?, lieu_naissance),
+                    profession = IF(? != '', ?, profession),
                     telephone = IF(? != '', ?, telephone),
                     piece_identite = IF(? != '', ?, piece_identite),
                     nationalite = IF(? != '', ?, nationalite),
@@ -87,6 +89,7 @@ try {
             ")->execute([
                 $date_naissance, $date_naissance,
                 $lieu_naissance, $lieu_naissance,
+                $profession, $profession,
                 $telephone, $telephone,
                 $piece_identite, $piece_identite,
                 $nationalite, $nationalite,
@@ -96,10 +99,10 @@ try {
             ]);
         } else {
             $stmt_ins_c = $pdo->prepare("
-                INSERT INTO clients (nom, prenom, date_naissance, lieu_naissance, telephone, piece_identite, nationalite, adresse, email, nb_sejours) 
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+                INSERT INTO clients (nom, prenom, date_naissance, lieu_naissance, profession, telephone, piece_identite, nationalite, adresse, email, nb_sejours) 
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
             ");
-            $stmt_ins_c->execute([$nom, $prenom, $date_naissance, $lieu_naissance ?: null, $telephone, $piece_identite, $nationalite, $adresse, $email]);
+            $stmt_ins_c->execute([$nom, $prenom, $date_naissance, $lieu_naissance ?: null, $profession ?: null, $telephone, $piece_identite, $nationalite, $adresse, $email]);
             $id_client = (int)$pdo->lastInsertId();
         }
     } else {
@@ -107,6 +110,7 @@ try {
             UPDATE clients 
             SET date_naissance = IF(? IS NOT NULL, ?, date_naissance),
                 lieu_naissance = IF(? != '', ?, lieu_naissance),
+                profession = IF(? != '', ?, profession),
                 telephone = IF(? != '', ?, telephone),
                 piece_identite = IF(? != '', ?, piece_identite),
                 nationalite = IF(? != '', ?, nationalite),
@@ -117,6 +121,7 @@ try {
         ")->execute([
             $date_naissance, $date_naissance,
             $lieu_naissance, $lieu_naissance,
+            $profession, $profession,
             $telephone, $telephone,
             $piece_identite, $piece_identite,
             $nationalite, $nationalite,
@@ -209,6 +214,17 @@ try {
     ");
     $stmt_fac->execute([$id_client, $id_reservation, $montant_total, $montant_total, $montant_total, $statut_paiement, $mode_paiement, $user_id]);
     $id_facture = (int)$pdo->lastInsertId();
+
+    // 5b. Enregistrer le mouvement réel de caisse
+    if ($montant_paye > 0) {
+        $stmt_mouv = $pdo->prepare("
+            INSERT INTO mouvements_caisse (type_mouvement, categorie, id_facture, id_reservation, libelle, montant, mode_paiement, date_mouvement, id_utilisateur, created_at)
+            VALUES ('entree', ?, ?, ?, ?, ?, ?, CURDATE(), ?, NOW())
+        ");
+        $cat_mouv = ($type_sejour === 'sieste') ? 'sieste' : 'sejour';
+        $lib_mouv = "Encaissement Arrivée - $nom $prenom (Ch. {$chambre['numero']})";
+        $stmt_mouv->execute([$cat_mouv, $id_facture, $id_reservation, $lib_mouv, $montant_paye, $mode_paiement, $user_id]);
+    }
 
     // 6. Enregistrer l'historique d'occupation
     $stmt_hist = $pdo->prepare("

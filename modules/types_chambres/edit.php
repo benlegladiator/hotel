@@ -36,15 +36,20 @@ require_once INCLUDES_PATH . '/header.php';
                     <label class="form-label" for="nom">Nom *</label>
                     <input type="text" id="nom" name="nom" class="form-control" value="<?= h($type['nom']) ?>" required>
                 </div>
-                
-                <div class="form-group">
-                    <label class="form-label" for="prix_nuit">Prix / Nuit *</label>
-                    <input type="number" step="0.01" id="prix_nuit" name="prix_nuit" class="form-control" value="<?= h($type['prix_nuit']) ?>" required>
-                </div>
 
                 <div class="form-group">
                     <label class="form-label" for="capacite">Capacité *</label>
                     <input type="number" id="capacite" name="capacite" class="form-control" value="<?= h($type['capacite']) ?>" required>
+                </div>
+                
+                <div class="form-group">
+                    <label class="form-label" for="prix_nuit">🌙 Prix / Nuit (FCFA) *</label>
+                    <input type="number" step="0.01" id="prix_nuit" name="prix_nuit" class="form-control" value="<?= h($type['prix_nuit']) ?>" required style="font-weight:700; color:#4f46e5;">
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="prix_sieste">⚡ Prix / Sieste - Passage (FCFA) *</label>
+                    <input type="number" step="0.01" id="prix_sieste" name="prix_sieste" class="form-control" value="<?= h($type['prix_sieste'] ?? 10000) ?>" required style="font-weight:700; color:#d97706;">
                 </div>
             </div>
 

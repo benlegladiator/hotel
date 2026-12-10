@@ -274,6 +274,7 @@ if (empty($caissier_affiche)) {
 <div class="ticket-box">
     
     <div class="ticket-header">
+        <img src="<?= BASE_URL ?>/assets/img/pwa/logo-badge.png" alt="Logo" style="width: 48px; height: 48px; object-fit: contain; margin-bottom: 4px;">
         <h1 class="hotel-name"><?= h(get_system_setting('nom_hotel', 'Alma Hotel')) ?></h1>
         <div class="hotel-sub">
             <?= h(get_system_setting('adresse_hotel', 'Messassi - Stade Ancienne CNPS')) ?><br>

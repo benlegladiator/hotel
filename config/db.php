@@ -21,8 +21,8 @@ $is_local = ($host_only === 'localhost')
             || (php_sapi_name() === 'cli');
 
 if ($is_local) {
-    // ── 1. Paramètres Locaux (XAMPP sur votre PC) ────────────
-    define('DB_HOST', 'localhost');
+    // ── 1. Paramètres Locaux (XAMPP sur votre PC — 127.0.0.1 évite le délai IPv6 Windows) ──
+    define('DB_HOST', '127.0.0.1');
     define('DB_NAME', 'minabou_hotel');
     define('DB_USER', 'root');
     define('DB_PASS', '');
@@ -120,8 +120,11 @@ try {
         $pdo->exec("SET time_zone = '+01:00'");
     } catch (Exception $e) {}
 
-    // Vérifier si la table utilisateurs existe, sinon auto-installer le schéma complet
-    $check_table = $pdo->query("SHOW TABLES LIKE 'utilisateurs'")->fetch();
+    // Exécuter l'auto-installation / migrations UNE SEULE FOIS (via fichier témoin) pour ne pas ralentir chaque page
+    $schema_lock_file = __DIR__ . '/.schema_v3_ready_' . md5(DB_NAME);
+    if (!file_exists($schema_lock_file)) {
+        // Vérifier si la table utilisateurs existe, sinon auto-installer le schéma complet
+        $check_table = $pdo->query("SHOW TABLES LIKE 'utilisateurs'")->fetch();
     if (!$check_table) {
         $schema_file = dirname(__DIR__) . '/sql/hotel.sql';
         if (file_exists($schema_file)) {
@@ -183,6 +186,63 @@ try {
         ) ENGINE=InnoDB;
     ");
 
+    // Table centrale des mouvements de caisse (Espèces vs Mobile Money, acomptes, remises)
+    $pdo->exec("
+        CREATE TABLE IF NOT EXISTS `mouvements_caisse` (
+          `id`                  INT AUTO_INCREMENT PRIMARY KEY,
+          `type_mouvement`      ENUM('entree', 'sortie') NOT NULL,
+          `categorie`           VARCHAR(100) NOT NULL DEFAULT 'sejour',
+          `id_facture`          INT DEFAULT NULL,
+          `id_reservation`      INT DEFAULT NULL,
+          `id_sortie_caisse`    INT DEFAULT NULL,
+          `libelle`             VARCHAR(255) NOT NULL,
+          `montant`             DECIMAL(12,2) NOT NULL,
+          `mode_paiement`       VARCHAR(50) NOT NULL DEFAULT 'especes',
+          `reference_paiement`  VARCHAR(100) DEFAULT NULL,
+          `date_mouvement`      DATE NOT NULL,
+          `id_utilisateur`      INT NOT NULL,
+          `created_at`          TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+          INDEX `idx_date_mvt` (`date_mouvement`),
+          INDEX `idx_user_mvt` (`id_utilisateur`),
+          INDEX `idx_facture_mvt` (`id_facture`),
+          INDEX `idx_type_mode` (`type_mouvement`, `mode_paiement`)
+        ) ENGINE=InnoDB;
+    ");
+
+    // Backfill initial unique si mouvements_caisse est vide (ex: premier déploiement sur InfinityFree)
+    try {
+        $nb_mvt = (int)$pdo->query("SELECT COUNT(*) FROM `mouvements_caisse`")->fetchColumn();
+        if ($nb_mvt === 0) {
+            $pdo->exec("
+                INSERT INTO `mouvements_caisse` (`type_mouvement`, `categorie`, `id_facture`, `id_reservation`, `libelle`, `montant`, `mode_paiement`, `reference_paiement`, `date_mouvement`, `id_utilisateur`, `created_at`)
+                SELECT 'entree', 'sejour', f.id, f.id_reservation,
+                       CONCAT('Encaissement Séjour - ', COALESCE(c.nom, ''), ' ', COALESCE(c.prenom, ''), IF(ch.numero IS NOT NULL, CONCAT(' (Ch. ', ch.numero, ')'), '')),
+                       f.montant_final,
+                       IF(f.mode_paiement IS NULL OR f.mode_paiement = '', 'especes', f.mode_paiement),
+                       NULL,
+                       f.date_emission,
+                       COALESCE(f.id_receptionniste, 1),
+                       f.created_at
+                FROM `factures` f
+                LEFT JOIN `clients` c ON f.id_client = c.id
+                LEFT JOIN `reservations` r ON f.id_reservation = r.id
+                LEFT JOIN `chambres` ch ON r.id_chambre = ch.id
+                WHERE f.statut_paiement IN ('payee', 'partielle') AND f.montant_final > 0
+            ");
+            $pdo->exec("
+                INSERT INTO `mouvements_caisse` (`type_mouvement`, `categorie`, `id_sortie_caisse`, `libelle`, `montant`, `mode_paiement`, `reference_paiement`, `date_mouvement`, `id_utilisateur`, `created_at`)
+                SELECT 'sortie', s.categorie, s.id, s.libelle, s.montant,
+                       IF(s.mode_paiement IS NULL OR s.mode_paiement = '', 'especes', s.mode_paiement),
+                       s.reference_recu,
+                       s.date_sortie,
+                       s.id_utilisateur,
+                       s.created_at
+                FROM `sorties_caisse` s
+                WHERE s.montant > 0
+            ");
+        }
+    } catch (Exception $e) {}
+
     // Vérifier si id_utilisateur existe dans taches_menage
     try {
         $pdo->exec("ALTER TABLE `taches_menage` ADD COLUMN `id_utilisateur` INT DEFAULT NULL AFTER `id_agent`");
@@ -197,12 +257,15 @@ try {
         // Déjà à jour
     }
 
-    // Auto-migration clients (date_naissance, lieu_naissance)
+    // Auto-migration clients (date_naissance, lieu_naissance, profession)
     try {
         $pdo->exec("ALTER TABLE `clients` ADD COLUMN `date_naissance` DATE DEFAULT NULL AFTER `prenom`");
     } catch (Exception $e) {}
     try {
         $pdo->exec("ALTER TABLE `clients` ADD COLUMN `lieu_naissance` VARCHAR(150) DEFAULT NULL AFTER `date_naissance`");
+    } catch (Exception $e) {}
+    try {
+        $pdo->exec("ALTER TABLE `clients` ADD COLUMN `profession` VARCHAR(120) DEFAULT NULL AFTER `lieu_naissance`");
     } catch (Exception $e) {}
 
     // Auto-migration types_chambres (prix_sieste)
@@ -218,6 +281,9 @@ try {
     } catch (Exception $e) {
         // Ignorer si table non encore créée
     }
+
+    @file_put_contents($schema_lock_file, date('c'));
+    } // Fin du bloc exécuté une seule fois ($schema_lock_file)
 
 } catch (PDOException $e) {
     $err_msg = htmlspecialchars($e->getMessage());

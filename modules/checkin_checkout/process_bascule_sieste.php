@@ -124,6 +124,22 @@ try {
         $id_reservation
     ]);
 
+    // 7. Enregistrer le mouvement réel de caisse pour le reliquat perçu
+    if ($montant_paye > 0) {
+        $stmt_mouv = $pdo->prepare("
+            INSERT INTO mouvements_caisse (type_mouvement, categorie, id_facture, id_reservation, libelle, montant, mode_paiement, date_mouvement, id_utilisateur, created_at)
+            VALUES ('entree', 'reliquat_bascule', ?, ?, ?, ?, ?, CURDATE(), ?, NOW())
+        ");
+        $stmt_mouv->execute([
+            $facture['id'],
+            $id_reservation,
+            "Reliquat Prolongation Sieste ➔ Nuitée - {$res['client_nom']} {$res['client_prenom']} (Ch. {$res['chambre_numero']})",
+            $montant_paye,
+            $mode_paiement,
+            $user_id
+        ]);
+    }
+
     $pdo->commit();
 
     set_flash('success', "🎉 Prolongation réussie ! Chambre {$res['chambre_numero']} ({$res['client_nom']} {$res['client_prenom']}) basculée en Formule Nuitée jusqu'au " . format_date($nouvelle_date_depart) . " 12h00. Reliquat de " . format_prix($montant_paye) . " encaissé.");

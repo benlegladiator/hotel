@@ -76,11 +76,11 @@ $hotel_nom = get_system_setting('nom_hotel', 'Alma Hotel');
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Accès Sécurisé — <?= h($hotel_nom) ?></title>
     <meta name="description" content="Espace d'authentification pour <?= h($hotel_nom) ?>">
-    <link rel="manifest" href="<?= BASE_URL ?>/manifest.json" crossorigin="use-credentials">
-    <link rel="icon" type="image/png" sizes="32x32" href="<?= BASE_URL ?>/assets/img/pwa/favicon-32x32.png">
-    <link rel="icon" type="image/png" href="<?= BASE_URL ?>/assets/img/pwa/favicon.png">
-    <link rel="shortcut icon" href="<?= BASE_URL ?>/favicon.ico">
-    <link rel="apple-touch-icon" href="<?= BASE_URL ?>/assets/img/pwa/apple-touch-icon.png">
+    <link rel="manifest" href="<?= BASE_URL ?>/manifest.json?v=20261119">
+    <link rel="icon" type="image/png" sizes="32x32" href="<?= BASE_URL ?>/assets/img/pwa/alma-hotel-favicon-32x32.png?v=20261119">
+    <link rel="icon" type="image/png" href="<?= BASE_URL ?>/assets/img/pwa/alma-hotel-favicon.png?v=20261119">
+    <link rel="shortcut icon" href="<?= BASE_URL ?>/favicon.ico?v=20261119">
+    <link rel="apple-touch-icon" href="<?= BASE_URL ?>/assets/img/pwa/alma-hotel-apple-touch-icon.png?v=20261119">
     <meta name="theme-color" content="#1e1b4b">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
@@ -89,7 +89,7 @@ $hotel_nom = get_system_setting('nom_hotel', 'Alma Hotel');
     
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;0,800;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;0,800;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
     
     <style>
         :root {
@@ -486,7 +486,9 @@ $hotel_nom = get_system_setting('nom_hotel', 'Alma Hotel');
                 <span>✨</span> SYSTÈME DE GESTION HOTELIÈRE
             </div>
             
-            <div class="brand-icon-crown">👑</div>
+            <div style="margin: 16px 0 12px 0;">
+                <img src="<?= BASE_URL ?>/assets/img/pwa/logo-badge.png" alt="Logo Alma Hotel" style="width: 90px; height: 90px; border-radius: 50%; object-fit: contain; background: #ffffff; padding: 4px; box-shadow: 0 10px 28px rgba(0,0,0,0.3); border: 2px solid rgba(245, 158, 11, 0.4);">
+            </div>
             <h1 class="brand-title"><?= h($hotel_nom) ?></h1>
             <p class="brand-desc">
                 Plateforme intégrée de supervision, gestion des chambres, réservations et traçabilité financière de caisse.
@@ -517,7 +519,13 @@ $hotel_nom = get_system_setting('nom_hotel', 'Alma Hotel');
     <!-- ── Côté Droit : Connexion Sécurisée ── -->
     <div class="form-panel">
         <div class="form-header">
-            <h2 class="form-title">Connexion à votre espace</h2>
+            <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 8px;">
+                <img src="<?= BASE_URL ?>/assets/img/pwa/logo-badge.png" alt="Logo Alma Hotel" style="width: 44px; height: 44px; border-radius: 50%; object-fit: contain; box-shadow: 0 2px 8px rgba(0,0,0,0.12);">
+                <div>
+                    <h2 class="form-title" style="margin: 0; font-size: 20px;"><?= h($hotel_nom) ?></h2>
+                    <span style="font-size: 11.5px; color: var(--text-light); font-weight: 600;">Portail d'Accès Sécurisé</span>
+                </div>
+            </div>
             <p class="form-subtitle">Veuillez saisir vos identifiants autorisés</p>
         </div>
 

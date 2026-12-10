@@ -50,6 +50,7 @@ require_once INCLUDES_PATH . '/header.php';
                 <tr>
                     <th>Nom</th>
                     <th>Prix / Nuit</th>
+                    <th>Prix / Sieste</th>
                     <th>Capacité</th>
                     <th>Avantages</th>
                     <th>Chambres</th>
@@ -59,13 +60,14 @@ require_once INCLUDES_PATH . '/header.php';
             <tbody>
                 <?php if (empty($types)): ?>
                     <tr>
-                        <td colspan="6" class="empty-state">Aucun type de chambre trouvé.</td>
+                        <td colspan="7" class="empty-state">Aucun type de chambre trouvé.</td>
                     </tr>
                 <?php else: ?>
                     <?php foreach ($types as $type): ?>
                         <tr>
-                            <td><?= h($type['nom']) ?></td>
-                            <td><?= format_money($type['prix_nuit']) ?></td>
+                            <td><strong><?= h($type['nom']) ?></strong></td>
+                            <td style="color:#4f46e5; font-weight:700;">🌙 <?= format_money($type['prix_nuit']) ?></td>
+                            <td style="color:#d97706; font-weight:700;">⚡ <?= format_money($type['prix_sieste'] ?? 10000) ?></td>
                             <td><?= h($type['capacite']) ?> pers.</td>
                             <td><?= h(mb_strimwidth($type['avantages'], 0, 50, '...')) ?></td>
                             <td><span class="badge"><?= $type['nb_chambres'] ?></span></td>

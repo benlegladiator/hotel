@@ -22,6 +22,10 @@ $date_fin      = $period_info['fin'];
 if (isset($_GET['action']) && $_GET['action'] === 'delete_depense' && isset($_GET['id_depense'])) {
     $id_d = (int)$_GET['id_depense'];
     if ($id_d > 0) {
+        // Supprimer également de mouvements_caisse
+        $stmt_del_m = $pdo->prepare("DELETE FROM mouvements_caisse WHERE id_sortie_caisse = ?");
+        $stmt_del_m->execute([$id_d]);
+
         $stmt_del = $pdo->prepare("DELETE FROM sorties_caisse WHERE id = ?");
         $stmt_del->execute([$id_d]);
         set_flash('success', 'La sortie de caisse a été supprimée. Le solde de caisse a été réajusté.');
@@ -34,13 +38,7 @@ $sql_bilan = "SELECT
               SUM(montant_sejour) as total_sejour,
               SUM(montant_services) as total_services,
               SUM(montant_total) as total_brut,
-              SUM(montant_final) as total_net,
-              SUM(CASE WHEN statut_paiement = 'payee' THEN montant_final 
-                       WHEN statut_paiement = 'partielle' THEN (montant_final / 2) 
-                       ELSE 0 END) as encaisse_estime,
-              SUM(CASE WHEN statut_paiement = 'impayee' THEN montant_final 
-                       WHEN statut_paiement = 'partielle' THEN (montant_final / 2) 
-                       ELSE 0 END) as reste_a_recouvrer
+              SUM(montant_final) as total_net
               FROM factures
               WHERE date_emission BETWEEN ? AND ?";
 
@@ -48,23 +46,39 @@ $stmt_b = $pdo->prepare($sql_bilan);
 $stmt_b->execute([$date_debut, $date_fin]);
 $bilan = $stmt_b->fetch();
 
-$total_encaisse = (float)($bilan['encaisse_estime'] ?? 0);
-$reste_recouvrer = (float)($bilan['reste_a_recouvrer'] ?? 0);
+// Total réel encaissé via mouvements_caisse (100% fidèle)
+$stmt_enc = $pdo->prepare("
+    SELECT COALESCE(SUM(montant), 0) FROM mouvements_caisse 
+    WHERE type_mouvement = 'entree' AND date_mouvement BETWEEN ? AND ?
+");
+$stmt_enc->execute([$date_debut, $date_fin]);
+$total_encaisse = (float)$stmt_enc->fetchColumn();
 
-// 2. Synthèse des sorties de caisse & dépenses stock sur la période
-$sql_sorties = "SELECT SUM(montant) as total FROM sorties_caisse WHERE date_sortie BETWEEN ? AND ?";
+// Reste réel à recouvrer sur les factures de la période
+$stmt_rec = $pdo->prepare("
+    SELECT COALESCE(SUM(f.montant_final), 0) - COALESCE(
+        (SELECT SUM(m.montant) FROM mouvements_caisse m WHERE m.id_facture = f.id AND m.type_mouvement = 'entree'), 0
+    ) as reste
+    FROM factures f
+    WHERE f.date_emission BETWEEN ? AND ? AND f.statut_paiement != 'payee'
+");
+$stmt_rec->execute([$date_debut, $date_fin]);
+$reste_recouvrer = max(0, (float)$stmt_rec->fetchColumn());
+
+// 2. Synthèse des sorties de caisse sur la période
+$sql_sorties = "SELECT COALESCE(SUM(montant), 0) FROM mouvements_caisse WHERE type_mouvement = 'sortie' AND date_mouvement BETWEEN ? AND ?";
 $stmt_s = $pdo->prepare($sql_sorties);
 $stmt_s->execute([$date_debut, $date_fin]);
-$total_sorties = (float)($stmt_s->fetchColumn() ?? 0);
+$total_sorties = (float)$stmt_s->fetchColumn();
 
 // SOLDE NET REEL DE CAISSE = Total Encaissements - Total Sorties
 $solde_net_caisse = $total_encaisse - $total_sorties;
 
-// 3. Ventilation par mode de paiement des recettes
-$sql_modes = "SELECT mode_paiement, SUM(montant_final) as total, COUNT(*) as nb
-              FROM factures
-              WHERE statut_paiement IN ('payee','partielle')
-              AND date_emission BETWEEN ? AND ?
+// 3. Ventilation réelle par mode de paiement des recettes (via mouvements_caisse)
+$sql_modes = "SELECT mode_paiement, SUM(montant) as total, COUNT(*) as nb
+              FROM mouvements_caisse
+              WHERE type_mouvement = 'entree'
+              AND date_mouvement BETWEEN ? AND ?
               GROUP BY mode_paiement";
 $stmt_m = $pdo->prepare($sql_modes);
 $stmt_m->execute([$date_debut, $date_fin]);

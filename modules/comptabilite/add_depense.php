@@ -10,6 +10,34 @@ require_once '../../includes/auth.php';
 
 require_login();
 
+$current_u = current_user();
+$user_id   = (int)$current_u['id'];
+$is_boss   = is_admin();
+
+// Calcul du solde disponible dans le Coffre Boss
+$total_versements_boss = (float)$pdo->query("
+    SELECT COALESCE(SUM(montant), 0) FROM mouvements_caisse 
+    WHERE categorie = 'versement_patron'
+")->fetchColumn();
+
+$total_retraits_boss = (float)$pdo->query("
+    SELECT COALESCE(SUM(montant), 0) FROM mouvements_caisse 
+    WHERE categorie = 'prelevement_patron' 
+       OR (id_utilisateur = 1 AND (categorie = 'depense' OR categorie = 'autre') AND (libelle LIKE '%prélèvement%' OR libelle LIKE '%retrait patron%'))
+")->fetchColumn();
+
+$solde_boss_dispo = max(0, $total_versements_boss - $total_retraits_boss);
+
+// Calcul du solde tiroir espèces pour les réceptionnistes
+$stmt_tiroir = $pdo->prepare("
+    SELECT 
+        COALESCE(SUM(CASE WHEN type_mouvement = 'entree' THEN montant ELSE -montant END), 0)
+    FROM mouvements_caisse 
+    WHERE id_utilisateur = ? AND mode_paiement = 'especes'
+");
+$stmt_tiroir->execute([$user_id]);
+$solde_tiroir_dispo = max(0, (float)$stmt_tiroir->fetchColumn());
+
 $page_title = "Enregistrer une Dépense / Sortie de Caisse";
 require_once '../../includes/header.php';
 ?>
@@ -31,6 +59,29 @@ require_once '../../includes/header.php';
         <h1 style="font-size: 22px; font-weight: 800; color: #e11d48; margin: 0; line-height: 1.25; word-break: break-word;">💸 Sortie de Caisse / Dépense Directe</h1>
         <p style="color: var(--text-secondary); margin-top: 6px; font-size: 13.5px;">Enregistrez les achats quotidiens (savon, eau, ampoules, maintenance) qui diminuent la caisse.</p>
     </div>
+
+    <!-- ── Alerte Solde Disponible ── -->
+    <?php if ($is_boss): ?>
+        <div style="background: #fffbeb; border: 1.5px solid #fde68a; border-radius: 12px; padding: 14px 18px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+            <div>
+                <div style="font-size: 11px; text-transform: uppercase; font-weight: 800; color: #b45309; letter-spacing: 0.5px;">👑 Coffre Personnel du Boss</div>
+                <div style="font-size: 13px; color: #92400e; margin-top: 2px;">Solde disponible pouvant être prélevé/retiré :</div>
+            </div>
+            <div style="font-size: 22px; font-weight: 900; color: #b45309;" id="soldeBossBadge">
+                <?= format_prix($solde_boss_dispo) ?>
+            </div>
+        </div>
+    <?php else: ?>
+        <div style="background: #ecfdf5; border: 1.5px solid #a7f3d0; border-radius: 12px; padding: 14px 18px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+            <div>
+                <div style="font-size: 11px; text-transform: uppercase; font-weight: 800; color: #065f46; letter-spacing: 0.5px;">💵 Mon Tiroir-Caisse Espèces</div>
+                <div style="font-size: 13px; color: #047857; margin-top: 2px;">Espèces physiques disponibles dans votre tiroir :</div>
+            </div>
+            <div style="font-size: 22px; font-weight: 900; color: #065f46;" id="soldeTiroirBadge">
+                <?= format_prix($solde_tiroir_dispo) ?>
+            </div>
+        </div>
+    <?php endif; ?>
 
     <!-- ── Suggestions Rapides en 1 Clic ── -->
     <div class="card" style="margin-bottom: 20px;">
@@ -120,11 +171,35 @@ require_once '../../includes/header.php';
 </div>
 
 <script>
+const IS_BOSS = <?= $is_boss ? 'true' : 'false' ?>;
+const SOLDE_BOSS_DISPO = <?= (float)$solde_boss_dispo ?>;
+const SOLDE_TIROIR_DISPO = <?= (float)$solde_tiroir_dispo ?>;
+
 function setMotif(titre, cat) {
     document.getElementById('libelle').value = titre;
     document.getElementById('categorie').value = cat;
     document.getElementById('montant').focus();
 }
+
+document.querySelector('form').addEventListener('submit', function(e) {
+    const montant = parseFloat(document.getElementById('montant').value) || 0;
+    const cat = document.getElementById('categorie').value;
+    const mode = document.getElementById('mode_paiement').value;
+
+    if (IS_BOSS && cat === 'prelevement_patron') {
+        if (montant > SOLDE_BOSS_DISPO) {
+            e.preventDefault();
+            alert("⚠️ Opération impossible : Vous tentez de retirer " + montant.toLocaleString() + " FCFA, mais votre coffre ne contient actuellement que " + SOLDE_BOSS_DISPO.toLocaleString() + " FCFA.\n\nVous ne pouvez pas retirer plus que le montant disponible dans votre tiroir/coffre.");
+            return false;
+        }
+    } else if (!IS_BOSS && mode === 'especes' && cat !== 'versement_patron') {
+        if (montant > SOLDE_TIROIR_DISPO) {
+            e.preventDefault();
+            alert("⚠️ Opération impossible : Vous tentez de décaisser " + montant.toLocaleString() + " FCFA, mais votre tiroir-caisse ne contient que " + SOLDE_TIROIR_DISPO.toLocaleString() + " FCFA d'espèces.");
+            return false;
+        }
+    }
+});
 </script>
 
 <?php require_once '../../includes/footer.php'; ?>

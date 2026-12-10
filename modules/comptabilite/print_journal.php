@@ -17,67 +17,70 @@ $date_fin       = $_GET['date_fin'] ?? date('Y-m-d');
 $id_user        = (int)($_GET['id_user'] ?? 0);
 $type_flux      = $_GET['type_flux'] ?? 'tous';
 
-// Récupérer les ENTRÉES
-$sql_entrees = "
+// Récupérer les mouvements depuis la table centrale mouvements_caisse
+$sql = "
     SELECT 
-        'entree' as type_mouvement,
-        f.created_at as date_heure,
-        f.montant_final as montant,
-        f.mode_paiement,
-        CONCAT('Paiement Séjour - Client: ', c.nom, ' ', c.prenom, IF(ch.numero IS NOT NULL, CONCAT(' (Ch. ', ch.numero, ')'), '')) as libelle,
+        m.id,
+        m.type_mouvement,
+        m.categorie,
+        m.libelle,
+        m.montant,
+        m.mode_paiement,
+        m.reference_paiement,
+        m.date_mouvement,
+        m.created_at as date_heure,
         u.nom as user_nom,
         u.prenom as user_prenom
-    FROM factures f
-    JOIN clients c ON f.id_client = c.id
-    LEFT JOIN reservations r ON f.id_reservation = r.id
-    LEFT JOIN chambres ch ON r.id_chambre = ch.id
-    LEFT JOIN utilisateurs u ON f.id_receptionniste = u.id
-    WHERE f.date_emission BETWEEN ? AND ?
-      AND f.statut_paiement IN ('payee', 'partielle')
+    FROM mouvements_caisse m
+    LEFT JOIN utilisateurs u ON m.id_utilisateur = u.id
+    WHERE m.date_mouvement BETWEEN ? AND ?
 ";
-$params_e = [$date_debut, $date_fin];
+$params = [$date_debut, $date_fin];
+
 if ($id_user > 0) {
-    $sql_entrees .= " AND f.id_receptionniste = ?";
-    $params_e[] = $id_user;
+    $sql .= " AND m.id_utilisateur = ?";
+    $params[] = $id_user;
 }
-$stmt_e = $pdo->prepare($sql_entrees);
-$stmt_e->execute($params_e);
-$entrees = $stmt_e->fetchAll();
-
-// Récupérer les SORTIES
-$sql_sorties = "
-    SELECT 
-        'sortie' as type_mouvement,
-        s.created_at as date_heure,
-        s.montant as montant,
-        s.mode_paiement,
-        CONCAT(s.libelle, IF(s.notes IS NOT NULL AND s.notes != '', CONCAT(' (', s.notes, ')'), '')) as libelle,
-        u.nom as user_nom,
-        u.prenom as user_prenom
-    FROM sorties_caisse s
-    LEFT JOIN utilisateurs u ON s.id_utilisateur = u.id
-    WHERE s.date_sortie BETWEEN ? AND ?
-";
-$params_s = [$date_debut, $date_fin];
-if ($id_user > 0) {
-    $sql_sorties .= " AND s.id_utilisateur = ?";
-    $params_s[] = $id_user;
+if ($type_flux === 'entrees') {
+    $sql .= " AND m.type_mouvement = 'entree'";
+} elseif ($type_flux === 'sorties') {
+    $sql .= " AND m.type_mouvement = 'sortie'";
 }
-$stmt_s = $pdo->prepare($sql_sorties);
-$stmt_s->execute($params_s);
-$sorties = $stmt_s->fetchAll();
 
-$mouvements = [];
-if ($type_flux !== 'sorties') $mouvements = array_merge($mouvements, $entrees);
-if ($type_flux !== 'entrees') $mouvements = array_merge($mouvements, $sorties);
+$sql .= " ORDER BY m.date_mouvement ASC, m.created_at ASC";
+$stmt = $pdo->prepare($sql);
+$stmt->execute($params);
+$mouvements = $stmt->fetchAll();
 
-usort($mouvements, function($a, $b) {
-    return strtotime($a['date_heure']) - strtotime($b['date_heure']);
-});
+$total_entrees        = 0;
+$total_sorties        = 0;
+$total_especes_in     = 0;
+$total_especes_out    = 0;
+$total_momo_in        = 0;
+$total_momo_out       = 0;
+$total_versement_boss = 0;
 
-$total_entrees = array_sum(array_column($entrees, 'montant'));
-$total_sorties = array_sum(array_column($sorties, 'montant'));
-$solde_net     = $total_entrees - $total_sorties;
+foreach ($mouvements as $m) {
+    $mt = (float)$m['montant'];
+    $mp = $m['mode_paiement'] ?? 'especes';
+
+    if ($m['type_mouvement'] === 'entree') {
+        $total_entrees += $mt;
+        if ($mp === 'especes') $total_especes_in += $mt;
+        elseif ($mp === 'mobile') $total_momo_in += $mt;
+    } else {
+        $total_sorties += $mt;
+        if ($mp === 'especes') $total_especes_out += $mt;
+        elseif ($mp === 'mobile') $total_momo_out += $mt;
+        if (($m['categorie'] ?? '') === 'versement_patron') {
+            $total_versement_boss += $mt;
+        }
+    }
+}
+
+$tiroir_especes = $total_especes_in - $total_especes_out;
+$solde_momo     = $total_momo_in - $total_momo_out;
+$solde_net      = $total_entrees - $total_sorties;
 
 $hotel_name    = get_system_setting('nom_hotel', 'Alma Hotel');
 $hotel_tel     = get_system_setting('telephone_hotel', '');
@@ -137,22 +140,26 @@ $hotel_addr    = get_system_setting('adresse_hotel', '');
         </div>
     </div>
 
-    <div class="summary-box">
-        <div class="summary-item">
-            <div class="summary-label">Total Entrées (Recettes)</div>
-            <div class="summary-val" style="color:#15803d;">+ <?= format_prix($total_entrees) ?></div>
+    <div class="summary-box" style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px;">
+        <div class="summary-item" style="border-right: 1px solid #cbd5e1;">
+            <div class="summary-label">💵 Espèces au Tiroir</div>
+            <div class="summary-val" style="color:#15803d;"><?= format_prix($tiroir_especes) ?></div>
+            <div style="font-size: 10px; color: #64748b;">(Encaissé - Sorties - Remises)</div>
+        </div>
+        <div class="summary-item" style="border-right: 1px solid #cbd5e1;">
+            <div class="summary-label">📱 Mobile Money (OM/MoMo)</div>
+            <div class="summary-val" style="color:#4f46e5;"><?= format_prix($solde_momo) ?></div>
+            <div style="font-size: 10px; color: #64748b;">(Non physique en tiroir)</div>
+        </div>
+        <div class="summary-item" style="border-right: 1px solid #cbd5e1;">
+            <div class="summary-label">👑 Versé au Patron</div>
+            <div class="summary-val" style="color:#d97706;"><?= format_prix($total_versement_boss) ?></div>
+            <div style="font-size: 10px; color: #64748b;">(Remises déchargées)</div>
         </div>
         <div class="summary-item">
-            <div class="summary-label">Total Sorties (Dépenses)</div>
-            <div class="summary-val" style="color:#b91c1c;">- <?= format_prix($total_sorties) ?></div>
-        </div>
-        <div class="summary-item">
-            <div class="summary-label">Solde Net de Caisse</div>
-            <div class="summary-val" style="color:#1e3a8a; font-size:18px;"><?= format_prix($solde_net) ?></div>
-        </div>
-        <div class="summary-item">
-            <div class="summary-label">Total Opérations</div>
-            <div class="summary-val"><?= count($mouvements) ?></div>
+            <div class="summary-label">⚖️ Chiffre Net Total</div>
+            <div class="summary-val" style="color:#0f172a; font-size:17px;"><?= format_prix($solde_net) ?></div>
+            <div style="font-size: 10px; color: #64748b;"><?= count($mouvements) ?> mouvement(s)</div>
         </div>
     </div>
 

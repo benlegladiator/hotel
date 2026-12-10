@@ -47,21 +47,49 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $stmt_fac_exist->execute([$id_res]);
             $id_facture = (int)$stmt_fac_exist->fetchColumn();
 
+            $mode_paiement = in_array($_POST['mode_paiement'] ?? '', ['especes', 'mobile', 'carte', 'autre']) ? $_POST['mode_paiement'] : 'especes';
+
             if ($id_facture > 0) {
                 // Mise à jour de la facture existante (règlement complet lors du départ)
                 $pdo->prepare("
                     UPDATE factures 
-                    SET montant_sejour = ?, montant_services = ?, montant_total = ?, montant_final = ?, statut_paiement = 'payee'
+                    SET montant_sejour = ?, montant_services = ?, montant_total = ?, montant_final = ?, statut_paiement = 'payee', mode_paiement = IF(mode_paiement IS NULL OR mode_paiement = '', ?, mode_paiement)
                     WHERE id = ?
-                ")->execute([$mont_sejour, $mont_services, $mont_total, $mont_final, $id_facture]);
+                ")->execute([$mont_sejour, $mont_services, $mont_total, $mont_final, $mode_paiement, $id_facture]);
             } else {
                 // Créer la facture si elle n'existait pas encore
                 $pdo->prepare("
                     INSERT INTO factures
-                    (id_client, id_reservation, date_emission, montant_sejour, montant_services, montant_total, montant_final, statut_paiement, id_receptionniste)
-                    VALUES (?, ?, CURDATE(), ?, ?, ?, ?, 'payee', ?)
-                ")->execute([$id_client, $id_res, $mont_sejour, $mont_services, $mont_total, $mont_final, $_SESSION['user_id']]);
+                    (id_client, id_reservation, date_emission, montant_sejour, montant_services, montant_total, montant_final, statut_paiement, mode_paiement, id_receptionniste)
+                    VALUES (?, ?, CURDATE(), ?, ?, ?, ?, 'payee', ?, ?)
+                ")->execute([$id_client, $id_res, $mont_sejour, $mont_services, $mont_total, $mont_final, $mode_paiement, $_SESSION['user_id']]);
                 $id_facture = (int)$pdo->lastInsertId();
+            }
+
+            // Enregistrer le flux de caisse réellement encaissé lors du départ
+            $stmt_dp = $pdo->prepare("SELECT COALESCE(SUM(montant), 0) FROM mouvements_caisse WHERE id_reservation = ? AND type_mouvement = 'entree'");
+            $stmt_dp->execute([$id_res]);
+            $deja_encaisse = (float)$stmt_dp->fetchColumn();
+            $reliquat_depart = max(0, $mont_final - $deja_encaisse);
+
+            if ($reliquat_depart > 0) {
+                $stmt_cl = $pdo->prepare("SELECT nom, prenom FROM clients WHERE id = ?");
+                $stmt_cl->execute([$id_client]);
+                $cl_info = $stmt_cl->fetch();
+                $cl_nom = $cl_info ? " - {$cl_info['nom']} {$cl_info['prenom']}" : "";
+
+                $stmt_mouv = $pdo->prepare("
+                    INSERT INTO mouvements_caisse (type_mouvement, categorie, id_facture, id_reservation, libelle, montant, mode_paiement, date_mouvement, id_utilisateur, created_at)
+                    VALUES ('entree', 'sejour', ?, ?, ?, ?, ?, CURDATE(), ?, NOW())
+                ");
+                $stmt_mouv->execute([
+                    $id_facture, 
+                    $id_res, 
+                    "Règlement Clôture Départ$cl_nom", 
+                    $reliquat_depart, 
+                    $mode_paiement, 
+                    $_SESSION['user_id']
+                ]);
             }
 
             // Réservation → terminée
