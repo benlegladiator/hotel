@@ -9,6 +9,7 @@ require_once '../../includes/auth.php';
 require_once '../../includes/functions.php';
 
 require_login();
+auto_close_expired_stays($pdo);
 
 $pre_chambre_id = (int)($_GET['id_chambre'] ?? 0);
 $pre_client_id  = (int)($_GET['id_client'] ?? 0);

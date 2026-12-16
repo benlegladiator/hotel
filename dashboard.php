@@ -8,6 +8,9 @@ require_once INCLUDES_PATH . '/auth.php';
 require_once INCLUDES_PATH . '/functions.php';
 require_login();
 
+// Clôture automatique des nuitées dépassant 14h00 (12h + 2h de marge) -> Chambre en 'nettoyage'
+auto_close_expired_stays($pdo);
+
 $current_u = current_user();
 $user_id   = $current_u['id'];
 $is_boss   = is_admin();

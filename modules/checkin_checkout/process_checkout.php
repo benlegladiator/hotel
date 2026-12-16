@@ -104,8 +104,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 ")->execute([$res['id_chambre']]);
             }
 
-            set_flash('success', "🚪 Check-out validé avec succès ! La chambre est libérée et passée en nettoyage.");
-            redirect(BASE_URL . '/modules/facturation/print.php?id=' . $id_facture . '&from=checkout');
+            set_flash('success', "🚪 Départ anticipé validé ! La chambre est libérée et passée automatiquement en « À nettoyer ».");
+            redirect(BASE_URL . '/modules/checkin_checkout/checkout.php');
         }
     }
 }

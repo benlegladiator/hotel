@@ -10,6 +10,7 @@ require_once '../../includes/auth.php';
 require_once '../../includes/functions.php';
 
 require_login();
+auto_close_expired_stays($pdo);
 
 $id_res_selected = (int)($_GET['id'] ?? 0);
 

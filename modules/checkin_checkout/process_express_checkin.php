@@ -202,7 +202,13 @@ try {
     } else {
         $prix_nuit = (float)$chambre['prix_nuit'];
         $montant_total = $prix_nuit * $nb_nuits;
-        $date_depart = date('Y-m-d', strtotime("$date_arrivee +$nb_nuits days"));
+        // Règle hôtelière : arrivée entre 00h00 et 05h59 pour 1 nuit = départ le jour même à 12h00 (+2h marge = 14h00)
+        if ($date_arrivee === date('Y-m-d') && (int)date('H') < 6) {
+            $eff_nights = $nb_nuits - 1;
+            $date_depart = ($eff_nights <= 0) ? $date_arrivee : date('Y-m-d', strtotime("$date_arrivee +$eff_nights days"));
+        } else {
+            $date_depart = date('Y-m-d', strtotime("$date_arrivee +$nb_nuits days"));
+        }
         $remarque_sejour = 'Arrivée Express Walk-in (' . $nb_nuits . ' nuit(s))';
         $remarque_hist = 'Arrivée Express (' . $nb_nuits . ' nuit(s))';
     }

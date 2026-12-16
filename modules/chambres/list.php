@@ -4,6 +4,7 @@ require_once '../../config/db.php';
 require_once INCLUDES_PATH . '/auth.php';
 require_once INCLUDES_PATH . '/functions.php';
 require_login();
+auto_close_expired_stays($pdo);
 
 $search = $_GET['q'] ?? '';
 $statut = $_GET['statut'] ?? '';

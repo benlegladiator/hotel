@@ -324,3 +324,47 @@ function post_int(string $key, int $default = 0): int {
 function post_float(string $key, float $default = 0.0): float {
     return (float)str_replace(',', '.', $_POST[$key] ?? $default);
 }
+
+/**
+ * Clôture automatiquement les nuitées dont l'heure limite de départ (12h00 + 2h de marge = 14h00)
+ * est dépassée, et passe les chambres correspondantes en statut 'nettoyage' (jamais 'libre').
+ */
+function auto_close_expired_stays(PDO $pdo): int {
+    try {
+        $stmt = $pdo->query("
+            SELECT r.id, r.id_chambre
+            FROM reservations r
+            WHERE r.statut = 'en_cours'
+              AND r.type_reservation = 'chambre'
+              AND r.id_chambre IS NOT NULL
+              AND NOT (r.date_arrivee = r.date_depart AND LOWER(COALESCE(r.remarques, '')) LIKE '%sieste%')
+              AND CONCAT(r.date_depart, ' 14:00:00') <= NOW()
+        ");
+        $expired = $stmt->fetchAll();
+        if (empty($expired)) return 0;
+
+        $pdo->beginTransaction();
+        $stmt_res  = $pdo->prepare("UPDATE reservations SET statut = 'terminee' WHERE id = ? AND statut = 'en_cours'");
+        $stmt_ch   = $pdo->prepare("UPDATE chambres SET statut = 'nettoyage' WHERE id = ? AND statut = 'occupee'");
+        $stmt_tk   = $pdo->prepare("INSERT INTO taches_menage (id_chambre, type_tache, priorite, date_prevue, statut, notes) VALUES (?, 'sortie', 'normale', CURDATE(), 'assignee', 'Départ automatique 14h00 (12h + 2h marge)')");
+        $stmt_hist = $pdo->prepare("UPDATE historique_occupation SET date_depart_reelle = NOW(), statut_sejour = 'terminee' WHERE id_reservation = ? AND statut_sejour = 'en_cours'");
+
+        $closed_count = 0;
+        foreach ($expired as $row) {
+            $stmt_res->execute([$row['id']]);
+            if ($stmt_res->rowCount() > 0) {
+                $stmt_ch->execute([$row['id_chambre']]);
+                $stmt_tk->execute([$row['id_chambre']]);
+                try { $stmt_hist->execute([$row['id']]); } catch (Throwable $ignored) {}
+                $closed_count++;
+            }
+        }
+        $pdo->commit();
+        return $closed_count;
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) {
+            try { $pdo->rollBack(); } catch (Throwable $ignored) {}
+        }
+        return 0;
+    }
+}
