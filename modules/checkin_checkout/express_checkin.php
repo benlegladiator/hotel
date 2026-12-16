@@ -171,8 +171,8 @@ require_once '../../includes/header.php';
 
                 <input type="hidden" name="id_client_existant" id="idClientExistant" value="">
 
-                <!-- Ligne 1 : Nom, Prénom, Téléphone (Seuls champs visibles et obligatoires) -->
-                <div class="form-grid-2" style="grid-template-columns: 1fr 1fr 1fr; gap: 18px; margin-bottom: 14px;">
+                <!-- Ligne 1 : Nom, Prénom, Téléphone, N° CNI (Champs visibles et obligatoires) -->
+                <div class="form-grid-2" style="grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 16px; margin-bottom: 14px;">
                     <div class="form-group">
                         <label class="form-label">Nom de Famille <span style="color:#e11d48;">*</span></label>
                         <input type="text" name="nom" id="clientNom" class="form-input" required placeholder="Ex: TRAORÉ">
@@ -185,11 +185,15 @@ require_once '../../includes/header.php';
                         <label class="form-label">Numéro de Téléphone <span style="color:#e11d48;">*</span></label>
                         <input type="tel" name="telephone" id="clientTel" class="form-input" required placeholder="Ex: +237 600 00 00 00">
                     </div>
+                    <div class="form-group">
+                        <label class="form-label">Numéro CNI / Pièce <span style="color:#e11d48;">*</span></label>
+                        <input type="text" name="numero_piece" id="clientPieceNum" class="form-input" required placeholder="Ex: 1029384756" style="font-weight:700;">
+                    </div>
                 </div>
 
                 <div style="margin-bottom: 8px;">
-                    <button type="button" onclick="const ex=document.getElementById('extraClientFields'); const open=(ex.style.display==='none'); ex.style.display=open?'block':'none'; this.textContent=open?'− Masquer les infos complémentaires':'+ Infos complémentaires (CNI, Profession, Adresse...)';" style="background: #f8fafc; border: 1px dashed #cbd5e1; color: #475569; font-size: 12.5px; font-weight: 700; padding: 6px 12px; border-radius: 8px; cursor: pointer;">
-                        + Infos complémentaires (CNI, Profession, Adresse...)
+                    <button type="button" onclick="const ex=document.getElementById('extraClientFields'); const open=(ex.style.display==='none'); ex.style.display=open?'block':'none'; this.textContent=open?'− Masquer les infos complémentaires':'+ Infos complémentaires (Type pièce, Profession, Adresse...)';" style="background: #f8fafc; border: 1px dashed #cbd5e1; color: #475569; font-size: 12.5px; font-weight: 700; padding: 6px 12px; border-radius: 8px; cursor: pointer;">
+                        + Infos complémentaires (Type pièce, Profession, Adresse...)
                     </button>
                 </div>
 
@@ -211,8 +215,8 @@ require_once '../../includes/header.php';
                         </div>
                     </div>
 
-                    <!-- Ligne 3 : Type de Pièce, N° de CNI/Pièce, Email -->
-                    <div class="form-grid-2" style="grid-template-columns: 1fr 1.2fr 1fr; gap: 18px; margin-bottom: 18px;">
+                    <!-- Ligne 3 : Type de Pièce & Email -->
+                    <div class="form-grid-2" style="grid-template-columns: 1fr 1fr; gap: 18px; margin-bottom: 18px;">
                         <div class="form-group">
                             <label class="form-label">Type de Pièce</label>
                             <select name="type_piece" id="clientTypePiece" class="form-select">
@@ -222,10 +226,6 @@ require_once '../../includes/header.php';
                                 <option value="Carte de Séjour">🌍 Carte de Séjour / Consulaire</option>
                                 <option value="Autre">📄 Autre pièce</option>
                             </select>
-                        </div>
-                        <div class="form-group">
-                            <label class="form-label">Numéro CNI / Pièce d'Identité</label>
-                            <input type="text" name="numero_piece" id="clientPieceNum" class="form-input" placeholder="Ex: 1029384756" style="font-weight:700;">
                         </div>
                         <div class="form-group">
                             <label class="form-label">Email (Optionnel)</label>

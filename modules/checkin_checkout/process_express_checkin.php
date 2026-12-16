@@ -74,8 +74,8 @@ if ($numero_piece !== '') {
         : $numero_piece;
 }
 
-if (empty($nom) || empty($prenom) || empty($telephone) || $id_chambre <= 0) {
-    set_flash('error', "Veuillez renseigner le nom, le prénom, le numéro de téléphone et choisir une chambre.");
+if (empty($nom) || empty($prenom) || empty($telephone) || empty($numero_piece) || $id_chambre <= 0) {
+    set_flash('error', "Veuillez renseigner le nom, le prénom, le téléphone, le numéro de CNI / pièce et choisir une chambre.");
     redirect('express_checkin.php');
 }
 
