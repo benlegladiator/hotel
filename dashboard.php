@@ -636,13 +636,12 @@ require_once INCLUDES_PATH . '/header.php';
             <span style="font-size: 16px; color: #94a3b8; font-weight: bold;">&rsaquo;</span>
         </a>
 
-        <!-- ── 3. ACTIONS RAPIDES : 2 BOUTONS PAR LIGNE (CAISSIÈRE) ── -->
+        <!-- ── 3. ACTIONS RAPIDES ESSENTIELLES (CAISSIÈRE) ── -->
         <div style="font-size: 11px; font-weight: 800; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px;">
-            ⚡ Opérations Clés (2 par ligne)
+            ⚡ Actions Rapides
         </div>
 
         <div class="hotel-action-grid-2">
-            <!-- Ligne 1 : Arrivée & Départ -->
             <a href="<?= BASE_URL ?>/modules/checkin_checkout/express_checkin.php" class="hotel-action-card-2" style="border-left: 4px solid #10b981;">
                 <div class="hac-icon" style="background: #ecfdf5; color: #059669;">⚡</div>
                 <div class="hac-text">
@@ -655,68 +654,7 @@ require_once INCLUDES_PATH . '/header.php';
                 <div class="hac-icon" style="background: #fffbeb; color: #d97706;">📋</div>
                 <div class="hac-text">
                     <div class="hac-title" style="color: #92400e;">Départ</div>
-                    <div class="hac-sub">Check-out client</div>
-                </div>
-            </a>
-
-            <!-- Ligne 2 : Caisse & Nettoyage -->
-            <a href="<?= BASE_URL ?>/modules/comptabilite/journal.php" class="hotel-action-card-2" style="border-left: 4px solid #6366f1;">
-                <div class="hac-icon" style="background: #eef2ff; color: #4f46e5;">💰</div>
-                <div class="hac-text">
-                    <div class="hac-title" style="color: #3730a3;">Caisse</div>
-                    <div class="hac-sub">Journal & Soldes</div>
-                </div>
-            </a>
-
-            <a href="<?= BASE_URL ?>/modules/menage/tracabilite.php" class="hotel-action-card-2" style="border-left: 4px solid #06b6d4;">
-                <div class="hac-icon" style="background: #ecfeff; color: #0891b2;">🧹</div>
-                <div class="hac-text">
-                    <div class="hac-title" style="color: #155e75;">Nettoyage</div>
-                    <div class="hac-sub">Suivi propreté</div>
-                </div>
-            </a>
-
-            <!-- Ligne 3 : Sortie Dépense & Verser Boss / Chambres -->
-            <a href="<?= BASE_URL ?>/modules/comptabilite/add_depense.php" class="hotel-action-card-2" style="border-left: 4px solid #ef4444;">
-                <div class="hac-icon" style="background: #fef2f2; color: #dc2626;">💸</div>
-                <div class="hac-text">
-                    <div class="hac-title" style="color: #991b1b;">+ Dépense</div>
-                    <div class="hac-sub">Sortie caisse</div>
-                </div>
-            </a>
-
-            <?php if (is_supervisor()): ?>
-            <a href="<?= BASE_URL ?>/modules/comptabilite/transfert_boss.php" class="hotel-action-card-2" style="border-left: 4px solid #eab308;">
-                <div class="hac-icon" style="background: #fefce8; color: #ca8a04;">👑</div>
-                <div class="hac-text">
-                    <div class="hac-title" style="color: #854d0e;">Verser Boss</div>
-                    <div class="hac-sub">Remise patron</div>
-                </div>
-            </a>
-            <?php else: ?>
-            <a href="<?= BASE_URL ?>/modules/chambres/list.php" class="hotel-action-card-2" style="border-left: 4px solid #3b82f6;">
-                <div class="hac-icon" style="background: #eff6ff; color: #2563eb;">🛏️</div>
-                <div class="hac-text">
-                    <div class="hac-title" style="color: #1e40af;">Chambres</div>
-                    <div class="hac-sub">État & tarifs</div>
-                </div>
-            </a>
-            <?php endif; ?>
-
-            <!-- Ligne 4 : Clients & Factures -->
-            <a href="<?= BASE_URL ?>/modules/clients/list.php" class="hotel-action-card-2" style="border-left: 4px solid #8b5cf6;">
-                <div class="hac-icon" style="background: #f5f3ff; color: #7c3aed;">👤</div>
-                <div class="hac-text">
-                    <div class="hac-title" style="color: #5b21b6;">Clients</div>
-                    <div class="hac-sub">Fichier clients</div>
-                </div>
-            </a>
-
-            <a href="<?= BASE_URL ?>/modules/facturation/list.php" class="hotel-action-card-2" style="border-left: 4px solid #ec4899;">
-                <div class="hac-icon" style="background: #fdf2f8; color: #db2777;">🧾</div>
-                <div class="hac-text">
-                    <div class="hac-title" style="color: #9d174d;">Factures</div>
-                    <div class="hac-sub">Reçus & clôtures</div>
+                    <div class="hac-sub">Libérer chambre</div>
                 </div>
             </a>
         </div>
