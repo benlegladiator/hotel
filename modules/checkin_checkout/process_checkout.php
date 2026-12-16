@@ -92,19 +92,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 ]);
             }
 
-            // Réservation → terminée
-            $pdo->prepare("UPDATE reservations SET statut='terminee' WHERE id=?")->execute([$id_res]);
+            // Réservation → terminée + enregistrement de l'heure exacte de sortie
+            $heure_sortie_str = date('d/m/Y à H:i');
+            $pdo->prepare("UPDATE reservations SET statut='terminee', remarques = TRIM(CONCAT(COALESCE(remarques, ''), ' [Sortie le ', ?, ']')) WHERE id=?")
+                ->execute([$heure_sortie_str, $id_res]);
+
+            // Historique d'occupation → heure de sortie réelle
+            try {
+                $pdo->prepare("UPDATE historique_occupation SET date_depart_reelle = NOW(), statut_sejour = 'terminee' WHERE id_reservation = ? AND statut_sejour = 'en_cours'")
+                    ->execute([$id_res]);
+            } catch (Throwable $ignored) {}
 
             // Chambre → statut nettoyage + création tâche de ménage
             if ($res['type_reservation'] === 'chambre' && $res['id_chambre']) {
                 $pdo->prepare("UPDATE chambres SET statut='nettoyage' WHERE id=?")->execute([$res['id_chambre']]);
                 $pdo->prepare("
-                    INSERT INTO taches_menage (id_chambre, type_tache, date_prevue, statut) 
-                    VALUES (?, 'sortie', CURDATE(), 'assignee')
-                ")->execute([$res['id_chambre']]);
+                    INSERT INTO taches_menage (id_chambre, type_tache, date_prevue, statut, notes) 
+                    VALUES (?, 'sortie', CURDATE(), 'assignee', ?)
+                ")->execute([$res['id_chambre'], "Sortie manuelle enregistrée le $heure_sortie_str"]);
             }
 
-            set_flash('success', "🚪 Départ anticipé validé ! La chambre est libérée et passée automatiquement en « À nettoyer ».");
+            set_flash('success', "🚪 Départ validé à " . date('H:i') . " ! La chambre est libérée et passée automatiquement en « À nettoyer ».");
             redirect(BASE_URL . '/modules/checkin_checkout/checkout.php');
         }
     }
