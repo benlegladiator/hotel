@@ -67,13 +67,15 @@ $montant_paye = (float)($_POST['montant_paye'] ?? 0);
 $mode_paiement= in_array($_POST['mode_paiement'] ?? '', ['especes', 'carte', 'mobile', 'autre']) ? $_POST['mode_paiement'] : 'especes';
 
 // Formatage propre de la pièce d'identité
-$piece_identite = $numero_piece;
-if ($numero_piece && $type_piece && stripos($numero_piece, $type_piece) === false) {
-    $piece_identite = "$type_piece $numero_piece";
+$piece_identite = '';
+if ($numero_piece !== '') {
+    $piece_identite = ($type_piece && stripos($numero_piece, $type_piece) === false)
+        ? "$type_piece $numero_piece"
+        : $numero_piece;
 }
 
-if (empty($nom) || empty($prenom) || empty($numero_piece) || $id_chambre <= 0) {
-    set_flash('error', "Veuillez renseigner le nom, le prénom, le numéro de CNI / pièce d'identité et choisir une chambre.");
+if (empty($nom) || empty($prenom) || empty($telephone) || $id_chambre <= 0) {
+    set_flash('error', "Veuillez renseigner le nom, le prénom, le numéro de téléphone et choisir une chambre.");
     redirect('express_checkin.php');
 }
 

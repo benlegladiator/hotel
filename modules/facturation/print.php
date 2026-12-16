@@ -161,8 +161,10 @@ $num_facture = "#F-" . str_pad($facture['id'], 4, '0', STR_PAD_LEFT);
             <?php if (!empty($facture['adresse'])): ?>
                 Adresse : <?= h($facture['adresse']) ?><br>
             <?php endif; ?>
-            Tél : <?= h($facture['telephone'] ?: '—') ?><br>
-            Email : <?= h($facture['email'] ?: '—') ?>
+            Tél : <?= h($facture['telephone'] ?: '—') ?>
+            <?php if (!empty($facture['email'])): ?>
+                <br>Email : <?= h($facture['email']) ?>
+            <?php endif; ?>
         </div>
     </div>
 

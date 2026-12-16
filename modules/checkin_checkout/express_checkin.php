@@ -171,8 +171,8 @@ require_once '../../includes/header.php';
 
                 <input type="hidden" name="id_client_existant" id="idClientExistant" value="">
 
-                <!-- Ligne 1 : Nom, Prénom, Téléphone -->
-                <div class="form-grid-2" style="grid-template-columns: 1fr 1fr 1fr; gap: 18px; margin-bottom: 18px;">
+                <!-- Ligne 1 : Nom, Prénom, Téléphone (Seuls champs visibles et obligatoires) -->
+                <div class="form-grid-2" style="grid-template-columns: 1fr 1fr 1fr; gap: 18px; margin-bottom: 14px;">
                     <div class="form-group">
                         <label class="form-label">Nom de Famille <span style="color:#e11d48;">*</span></label>
                         <input type="text" name="nom" id="clientNom" class="form-input" required placeholder="Ex: TRAORÉ">
@@ -187,53 +187,62 @@ require_once '../../includes/header.php';
                     </div>
                 </div>
 
-                <!-- Ligne 2 : Date de Naissance, Lieu de Naissance, Nationalité -->
-                <div class="form-grid-2" style="grid-template-columns: 1fr 1.2fr 1fr; gap: 18px; margin-bottom: 18px;">
-                    <div class="form-group">
-                        <label class="form-label">Date de Naissance</label>
-                        <input type="date" name="date_naissance" id="clientDateNaissance" class="form-input">
-                    </div>
-                    <div class="form-group">
-                        <label class="form-label">Lieu de Naissance</label>
-                        <input type="text" name="lieu_naissance" id="clientLieuNaissance" class="form-input" placeholder="Ex: Douala, Yaoundé...">
-                    </div>
-                    <div class="form-group">
-                        <label class="form-label">Nationalité</label>
-                        <input type="text" name="nationalite" id="clientNationalite" class="form-input" placeholder="Ex: Camerounaise" value="Camerounaise">
-                    </div>
+                <div style="margin-bottom: 8px;">
+                    <button type="button" onclick="const ex=document.getElementById('extraClientFields'); const open=(ex.style.display==='none'); ex.style.display=open?'block':'none'; this.textContent=open?'− Masquer les infos complémentaires':'+ Infos complémentaires (CNI, Profession, Adresse...)';" style="background: #f8fafc; border: 1px dashed #cbd5e1; color: #475569; font-size: 12.5px; font-weight: 700; padding: 6px 12px; border-radius: 8px; cursor: pointer;">
+                        + Infos complémentaires (CNI, Profession, Adresse...)
+                    </button>
                 </div>
 
-                <!-- Ligne 3 : Type de Pièce, N° de CNI/Pièce, Email -->
-                <div class="form-grid-2" style="grid-template-columns: 1fr 1.2fr 1fr; gap: 18px; margin-bottom: 18px;">
-                    <div class="form-group">
-                        <label class="form-label">Type de Pièce</label>
-                        <select name="type_piece" id="clientTypePiece" class="form-select">
-                            <option value="CNI" selected>🪪 CNI (Carte Nationale d'Identité)</option>
-                            <option value="Passeport">🛂 Passeport</option>
-                            <option value="Permis">🚗 Permis de Conduire</option>
-                            <option value="Carte de Séjour">🌍 Carte de Séjour / Consulaire</option>
-                            <option value="Autre">📄 Autre pièce</option>
-                        </select>
+                <!-- Champs complémentaires masqués par défaut et tous facultatifs -->
+                <div id="extraClientFields" style="display: none; margin-top: 14px; padding-top: 14px; border-top: 1px dashed #e2e8f0;">
+                    <!-- Ligne 2 : Date de Naissance, Lieu de Naissance, Nationalité -->
+                    <div class="form-grid-2" style="grid-template-columns: 1fr 1.2fr 1fr; gap: 18px; margin-bottom: 18px;">
+                        <div class="form-group">
+                            <label class="form-label">Date de Naissance</label>
+                            <input type="date" name="date_naissance" id="clientDateNaissance" class="form-input">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Lieu de Naissance</label>
+                            <input type="text" name="lieu_naissance" id="clientLieuNaissance" class="form-input" placeholder="Ex: Douala, Yaoundé...">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Nationalité</label>
+                            <input type="text" name="nationalite" id="clientNationalite" class="form-input" placeholder="Ex: Camerounaise" value="Camerounaise">
+                        </div>
                     </div>
-                    <div class="form-group">
-                        <label class="form-label">Numéro CNI / Pièce d'Identité <span style="color:#e11d48;">*</span></label>
-                        <input type="text" name="numero_piece" id="clientPieceNum" class="form-input" required placeholder="Ex: 1029384756" style="font-weight:700;">
-                    </div>
-                    <div class="form-group">
-                        <label class="form-label">Email (Optionnel)</label>
-                        <input type="email" name="email" id="clientEmail" class="form-input" placeholder="Ex: client@email.com">
-                    </div>
-                </div>
 
-                <!-- Ligne 4 : Profession & Adresse / Ville -->
-                <div class="form-grid-2" style="grid-template-columns: 1fr 1.2fr; gap: 18px;">
-                    <div class="form-group">
-                        <label class="form-label">Profession</label>
-                        <input type="text" name="profession" id="clientProfession" class="form-input" placeholder="Ex: Commerçant, Ingénieur, Enseignant...">
+                    <!-- Ligne 3 : Type de Pièce, N° de CNI/Pièce, Email -->
+                    <div class="form-grid-2" style="grid-template-columns: 1fr 1.2fr 1fr; gap: 18px; margin-bottom: 18px;">
+                        <div class="form-group">
+                            <label class="form-label">Type de Pièce</label>
+                            <select name="type_piece" id="clientTypePiece" class="form-select">
+                                <option value="CNI" selected>🪪 CNI (Carte Nationale d'Identité)</option>
+                                <option value="Passeport">🛂 Passeport</option>
+                                <option value="Permis">🚗 Permis de Conduire</option>
+                                <option value="Carte de Séjour">🌍 Carte de Séjour / Consulaire</option>
+                                <option value="Autre">📄 Autre pièce</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Numéro CNI / Pièce d'Identité</label>
+                            <input type="text" name="numero_piece" id="clientPieceNum" class="form-input" placeholder="Ex: 1029384756" style="font-weight:700;">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Email (Optionnel)</label>
+                            <input type="email" name="email" id="clientEmail" class="form-input" placeholder="Ex: client@email.com">
+                        </div>
                     </div>
-                    <div class="form-group">
-                        <label class="form-label">Adresse / Ville de Résidence</label>
-                        <input type="text" name="adresse" id="clientAdresse" class="form-input" placeholder="Ex: Douala, Akwa">
+
+                    <!-- Ligne 4 : Profession & Adresse / Ville -->
+                    <div class="form-grid-2" style="grid-template-columns: 1fr 1.2fr; gap: 18px;">
+                        <div class="form-group">
+                            <label class="form-label">Profession</label>
+                            <input type="text" name="profession" id="clientProfession" class="form-input" placeholder="Ex: Commerçant, Ingénieur, Enseignant...">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Adresse / Ville de Résidence</label>
+                            <input type="text" name="adresse" id="clientAdresse" class="form-input" placeholder="Ex: Douala, Akwa">
+                        </div>
                     </div>
                 </div>
             </div>

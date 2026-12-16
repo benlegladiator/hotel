@@ -31,7 +31,7 @@ $accent = get_user_accent();
     <link rel="stylesheet" href="<?= BASE_URL ?>/assets/css/style.css?v=20261210">
     <link rel="stylesheet" href="<?= BASE_URL ?>/assets/css/print.css?v=20261210">
     <script>window.HOTEL_BASE_URL = '<?= BASE_URL ?>';</script>
-    <script src="<?= BASE_URL ?>/assets/js/hotel-offline-sync.js?v=20261215" defer></script>
+    <script src="<?= BASE_URL ?>/assets/js/hotel-offline-sync.js?v=20261216" defer></script>
 </head>
 <body data-theme="<?= h($theme) ?>" data-accent="<?= h($accent) ?>">
 <div class="app-layout">

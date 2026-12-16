@@ -846,7 +846,8 @@ function printHotelOfflineReceipt(c) {
     <div class="meta-line"><span>Réf :</span><strong>${c.reference} (Hors-Ligne)</strong></div>
     <div class="meta-line"><span>Date :</span><span>${dt}</span></div>
     <div class="meta-line"><span>Client :</span><strong>${c.nom} ${c.prenom}</strong></div>
-    <div class="meta-line"><span>Pièce ID :</span><span>${c.type_piece || 'CNI'} ${c.numero_piece || ''}</span></div>
+    ${c.telephone ? `<div class="meta-line"><span>Tél :</span><span>${c.telephone}</span></div>` : ''}
+    ${c.numero_piece ? `<div class="meta-line"><span>Pièce ID :</span><span>${c.type_piece || 'CNI'} ${c.numero_piece}</span></div>` : ''}
     <div class="meta-line"><span>Chambre :</span><strong>N° ${c.numero_chambre || c.id_chambre}</strong></div>
     <div class="meta-line"><span>Formule :</span><span>${stayText}</span></div>
 
