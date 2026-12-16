@@ -641,7 +641,7 @@ require_once INCLUDES_PATH . '/header.php';
             ⚡ Actions Rapides
         </div>
 
-        <div class="hotel-action-grid-2">
+        <div class="hotel-action-grid-2" style="grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));">
             <a href="<?= BASE_URL ?>/modules/checkin_checkout/express_checkin.php" class="hotel-action-card-2" style="border-left: 4px solid #10b981;">
                 <div class="hac-icon" style="background: #ecfdf5; color: #059669;">⚡</div>
                 <div class="hac-text">
@@ -655,6 +655,14 @@ require_once INCLUDES_PATH . '/header.php';
                 <div class="hac-text">
                     <div class="hac-title" style="color: #92400e;">Départ</div>
                     <div class="hac-sub">Libérer chambre</div>
+                </div>
+            </a>
+
+            <a href="<?= BASE_URL ?>/modules/comptabilite/add_depense.php" class="hotel-action-card-2" style="border-left: 4px solid #ef4444;">
+                <div class="hac-icon" style="background: #fef2f2; color: #dc2626;">💸</div>
+                <div class="hac-text">
+                    <div class="hac-title" style="color: #991b1b;">Sortie de Caisse</div>
+                    <div class="hac-sub">Dépense / Remise</div>
                 </div>
             </a>
         </div>
