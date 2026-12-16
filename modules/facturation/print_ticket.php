@@ -19,6 +19,21 @@ if ($id <= 0) {
 $format_ticket = $_GET['format'] ?? '80mm'; // '80mm' ou '58mm'
 $width_css = ($format_ticket === '58mm') ? '54mm' : '76mm';
 
+$from = $_GET['from'] ?? '';
+$retour_url = BASE_URL . '/dashboard.php';
+$retour_label = '← Dashboard';
+if ($from === 'express_checkin') {
+    $retour_url = BASE_URL . '/modules/checkin_checkout/express_checkin.php';
+    $retour_label = '← Retour Arrivée Express';
+} elseif ($from === 'checkout' || $from === 'bascule') {
+    $retour_url = BASE_URL . '/modules/checkin_checkout/checkout.php';
+    $retour_label = '← Retour Départs';
+} elseif ($from === 'journal') {
+    $retour_url = BASE_URL . '/modules/comptabilite/journal.php';
+    $retour_label = '← Retour Journal';
+}
+$from_qs = $from ? ('&from=' . urlencode($from)) : '';
+
 $stmt = $pdo->prepare("
     SELECT f.*, c.nom, c.prenom, c.telephone, c.email, c.adresse, c.piece_identite,
            u.prenom as caissier_prenom, u.nom as caissier_nom, u.identifiant as caissier_user
@@ -259,15 +274,18 @@ if (empty($caissier_affiche)) {
 
 <!-- Barre d'actions au guichet -->
 <div class="actions-bar">
+    <a href="<?= $retour_url ?>" class="btn" style="background:#1e1b4b; color:#fff;"><?= $retour_label ?></a>
     <button onclick="window.print()" class="btn btn-primary">🖨️ Imprimer Ticket</button>
-    <a href="print.php?id=<?= $facture['id'] ?>" class="btn btn-outline">📄 Format Facture A4</a>
+    <a href="print.php?id=<?= $facture['id'] . $from_qs ?>" class="btn btn-outline">📄 Format Facture A4</a>
     <?php if ($format_ticket === '80mm'): ?>
-        <a href="print_ticket.php?id=<?= $facture['id'] ?>&format=58mm" class="btn btn-switch" title="Changer en 58mm">Format 58mm</a>
+        <a href="print_ticket.php?id=<?= $facture['id'] . $from_qs ?>&format=58mm" class="btn btn-switch" title="Changer en 58mm">Format 58mm</a>
     <?php else: ?>
-        <a href="print_ticket.php?id=<?= $facture['id'] ?>&format=80mm" class="btn btn-switch" title="Changer en 80mm">Format 80mm</a>
+        <a href="print_ticket.php?id=<?= $facture['id'] . $from_qs ?>&format=80mm" class="btn btn-switch" title="Changer en 80mm">Format 80mm</a>
     <?php endif; ?>
     <a href="<?= BASE_URL ?>/modules/checkin_checkout/express_checkin.php" class="btn btn-success">+ Arrivée</a>
-    <a href="<?= BASE_URL ?>/dashboard.php" class="btn btn-outline">← Dashboard</a>
+    <?php if ($from !== ''): ?>
+        <a href="<?= BASE_URL ?>/dashboard.php" class="btn btn-outline">🏠 Dashboard</a>
+    <?php endif; ?>
 </div>
 
 <!-- LE TICKET THERMIQUE DE CAISSE -->

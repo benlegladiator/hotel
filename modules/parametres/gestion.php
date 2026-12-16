@@ -179,6 +179,25 @@ require_once '../../includes/header.php';
             </div>
         </div>
 
+        <!-- 7. RÉINITIALISATION MISE EN PRODUCTION -->
+        <div class="card" style="border-top: 4px solid #dc2626; box-shadow: var(--shadow-sm); background: #fffafa;">
+            <div class="card-body" style="padding: 28px;">
+                <div style="display: flex; align-items: center; gap: 14px; margin-bottom: 16px;">
+                    <div style="width: 48px; height: 48px; border-radius: 12px; background: #fee2e2; display: flex; align-items: center; justify-content: center; font-size: 24px;">🔄</div>
+                    <div>
+                        <h2 style="font-size: 18px; font-weight: 800; color: #b91c1c; margin: 0;">Remise à Zéro (Tests)</h2>
+                        <span style="font-size: 12.5px; color: var(--text-secondary);">Mise en production</span>
+                    </div>
+                </div>
+                <p style="font-size: 13.5px; color: var(--text-secondary); margin-bottom: 20px; line-height: 1.5;">
+                    Effacez les encaissements, réservations, factures et clients de test tout en conservant les comptes utilisateurs, chambres et tarifs.
+                </p>
+                <a href="<?= BASE_URL ?>/modules/parametres/index.php?tab=reset" class="btn btn-danger" style="width: 100%; font-weight: 700;">
+                    🗑️ Ouvrir la Réinitialisation
+                </a>
+            </div>
+        </div>
+
     </div>
 
 </div>

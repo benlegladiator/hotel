@@ -18,15 +18,30 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 $current_u  = current_user();
 $user_id    = (int)($current_u['id'] ?? 1);
 
-// Protection anti-doublon (validation et invalidation immédiate du token à usage unique)
-$posted_token  = $_POST['checkin_token'] ?? '';
-$session_token = $_SESSION['checkin_token'] ?? '';
+// Protection anti-doublon souple (compatible multi-onglets et cache PWA)
+$posted_token   = $_POST['checkin_token'] ?? '';
+$valid_tokens   = $_SESSION['checkin_tokens'] ?? [];
+$single_token   = $_SESSION['checkin_token'] ?? '';
 
-if (empty($posted_token) || empty($session_token) || !hash_equals($session_token, $posted_token)) {
-    set_flash('error', "Cette arrivée a déjà été enregistrée ou le formulaire a expiré. Veuillez vérifier le tableau de bord pour éviter les doublons.");
-    redirect(BASE_URL . '/dashboard.php');
+if ($posted_token !== '' && in_array($posted_token, $valid_tokens, true)) {
+    // Consommer uniquement ce jeton
+    $_SESSION['checkin_tokens'] = array_values(array_diff($valid_tokens, [$posted_token]));
+    unset($_SESSION['checkin_token']);
+} elseif ($posted_token !== '' && $single_token !== '' && hash_equals($single_token, $posted_token)) {
+    unset($_SESSION['checkin_token']);
+} else {
+    // Si la page venait du cache PWA ou d'un onglet précédent, on autorise quand même
+    // mais on bloque un éventuel double-clic sur la même chambre dans les 15 dernières secondes
+    $id_chambre_check = (int)($_POST['id_chambre'] ?? 0);
+    if ($id_chambre_check > 0) {
+        $stmt_dup = $pdo->prepare("SELECT id FROM reservations WHERE id_chambre = ? AND statut = 'en_cours' AND created_at >= (NOW() - INTERVAL 15 SECOND) LIMIT 1");
+        $stmt_dup->execute([$id_chambre_check]);
+        if ($stmt_dup->fetchColumn()) {
+            set_flash('error', "Cette arrivée vient déjà d'être enregistrée il y a quelques secondes.");
+            redirect(BASE_URL . '/dashboard.php');
+        }
+    }
 }
-unset($_SESSION['checkin_token']);
 
 $id_client_existant = (int)($_POST['id_client_existant'] ?? 0);
 $nom            = trim($_POST['nom'] ?? '');
@@ -236,7 +251,7 @@ try {
     $pdo->commit();
 
     set_flash('success', "🎉 Client $nom $prenom installé en Chambre {$chambre['numero']} ($remarque_sejour) ! Encaissement de " . format_prix($montant_paye) . " enregistré.");
-    redirect(BASE_URL . "/modules/facturation/print.php?id=$id_facture");
+    redirect(BASE_URL . "/modules/facturation/print.php?id=$id_facture&from=express_checkin");
 
 } catch (Exception $e) {
     if ($pdo->inTransaction()) $pdo->rollBack();

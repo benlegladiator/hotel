@@ -40,8 +40,15 @@ if ($pre_chambre_id > 0 && !in_array($pre_chambre_id, $chambres_libres_ids)) {
 // Compter les chambres en nettoyage
 $nb_nettoyage = (int)$pdo->query("SELECT COUNT(*) FROM chambres WHERE statut = 'nettoyage'")->fetchColumn();
 
-// Génération du jeton anti-doublon (usage unique)
+// Génération du jeton anti-doublon (file des 10 derniers jetons valides pour supporter multi-onglets et cache PWA)
 $checkin_token = bin2hex(random_bytes(16));
+if (!isset($_SESSION['checkin_tokens']) || !is_array($_SESSION['checkin_tokens'])) {
+    $_SESSION['checkin_tokens'] = [];
+}
+$_SESSION['checkin_tokens'][] = $checkin_token;
+if (count($_SESSION['checkin_tokens']) > 10) {
+    $_SESSION['checkin_tokens'] = array_slice($_SESSION['checkin_tokens'], -10);
+}
 $_SESSION['checkin_token'] = $checkin_token;
 
 // Liste des clients existants

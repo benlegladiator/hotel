@@ -311,3 +311,131 @@ if (selectAll) {
         }
     });
 })();
+
+// ============================================================
+// ── Validation Ménage 1-Clic en AJAX (Sans rechargement) ────
+// ============================================================
+document.addEventListener('click', async function (e) {
+    const btn = e.target.closest('.btn-quick-clean');
+    if (!btn) return;
+    if (typeof isHotelAppOffline === 'function' && isHotelAppOffline()) return; // géré par hotel-offline-sync.js
+
+    e.preventDefault();
+    const roomId  = btn.getAttribute('data-room-id') || '';
+    const roomNum = btn.getAttribute('data-room-num') || '';
+    if (!confirm('Confirmez-vous que vous avez nettoyé la Chambre ' + roomNum + ' ?')) {
+        return;
+    }
+
+    const origHtml = btn.innerHTML;
+    btn.style.pointerEvents = 'none';
+    btn.style.opacity = '0.7';
+    btn.innerHTML = '⏳ Validation...';
+
+    try {
+        const href = btn.getAttribute('href');
+        const sep  = href.includes('?') ? '&' : '?';
+        const resp = await fetch(href + sep + 'ajax=1', {
+            headers: { 'X-Requested-With': 'XMLHttpRequest' }
+        });
+        const data = await resp.json();
+
+        if (data && data.success) {
+            if (typeof window.playHotelSuccessSound === 'function') {
+                window.playHotelSuccessSound();
+            }
+            if (typeof showHotelToast === 'function') {
+                showHotelToast(data.message, 'success');
+            }
+
+            // Mettre à jour visuellement la carte "Chambres à Nettoyer" sur place
+            document.querySelectorAll('[data-clean-room-id="' + roomId + '"]').forEach(card => {
+                card.style.borderColor = '#10b981';
+                card.style.background  = '#ecfdf5';
+                const a = card.querySelector('.btn-quick-clean');
+                if (a) {
+                    a.innerHTML = '✔ Déjà Nettoyée';
+                    a.style.background = '#059669';
+                    a.style.opacity = '1';
+                    a.style.pointerEvents = 'none';
+                }
+            });
+
+            // Mettre à jour la grille de chambres sur dashboard.php
+            document.querySelectorAll('[data-room-card-id="' + roomId + '"]').forEach(card => {
+                card.style.borderColor = '#a7f3d0';
+                const badge = card.querySelector('.badge');
+                if (badge) {
+                    badge.className = 'badge badge-libre';
+                    badge.textContent = 'Libre';
+                }
+                const a = card.querySelector('.btn-quick-clean');
+                if (a) {
+                    a.innerHTML = '✔ Nettoyée';
+                    a.style.background = '#059669';
+                    a.style.opacity = '1';
+                    a.style.pointerEvents = 'none';
+                }
+            });
+
+            // Mettre à jour la ligne / carte dans modules/chambres/list.php
+            const container = btn.closest('tr, .card');
+            if (container && !container.hasAttribute('data-clean-room-id') && !container.hasAttribute('data-room-card-id')) {
+                const badge = container.querySelector('.badge');
+                if (badge) {
+                    badge.className = 'badge badge-libre';
+                    badge.textContent = 'Libre';
+                }
+                btn.innerHTML = '✔ Nettoyée';
+                btn.style.background = '#059669';
+                btn.style.opacity = '1';
+                btn.style.pointerEvents = 'none';
+            }
+        } else {
+            alert((data && data.message) ? data.message : 'Erreur lors de la validation.');
+            btn.innerHTML = origHtml;
+            btn.style.pointerEvents = '';
+            btn.style.opacity = '1';
+        }
+    } catch (err) {
+        // Fallback classique si erreur réseau inattendue
+        window.location.href = btn.getAttribute('href');
+    }
+});
+
+// ============================================================
+// ── Conservation de la position Scroll sur les listes/actions ─
+// ============================================================
+(function() {
+    const KEY = 'alma_scroll_restore';
+    try {
+        const savedRaw = sessionStorage.getItem(KEY);
+        if (savedRaw) {
+            const saved = JSON.parse(savedRaw);
+            sessionStorage.removeItem(KEY);
+            if (saved && saved.path === window.location.pathname && (Date.now() - saved.ts) < 15000 && saved.y > 0) {
+                window.addEventListener('DOMContentLoaded', () => {
+                    window.scrollTo({ top: saved.y, behavior: 'instant' });
+                });
+            }
+        }
+    } catch (e) {}
+
+    function saveScrollPos() {
+        try {
+            if (window.scrollY > 50) {
+                sessionStorage.setItem(KEY, JSON.stringify({
+                    path: window.location.pathname,
+                    y: window.scrollY,
+                    ts: Date.now()
+                }));
+            }
+        } catch (e) {}
+    }
+
+    document.addEventListener('submit', saveScrollPos);
+    document.addEventListener('click', function(e) {
+        const a = e.target.closest('a[href*="process_"], a[href*="statut="], a[href*="action="]');
+        if (a) saveScrollPos();
+    });
+})();

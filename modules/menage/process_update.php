@@ -34,4 +34,5 @@ if ($id && in_array($statut, ['assignee', 'en_cours', 'terminee'])) {
     }
 }
 
-redirect('list.php');
+$redirect = $_SERVER['HTTP_REFERER'] ?? 'list.php';
+redirect($redirect);

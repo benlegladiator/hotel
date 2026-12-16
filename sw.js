@@ -1,4 +1,4 @@
-const CACHE_NAME = 'alma-hotel-pwa-v11';
+const CACHE_NAME = 'alma-hotel-pwa-v13';
 
 const ASSETS_TO_CACHE = [
   './login.php',

@@ -100,7 +100,7 @@ require_once INCLUDES_PATH . '/header.php';
                     </div>
                     <div style="display: flex; gap: 6px; flex-wrap: wrap;" class="no-print">
                         <?php if ($chambre['statut'] === 'nettoyage'): ?>
-                            <a href="<?= BASE_URL ?>/modules/menage/quick_clean.php?id_chambre=<?= $chambre['id'] ?>" class="btn btn-sm" style="background:#10b981; color:#fff; font-weight:700; border-radius:8px; padding:6px 12px; flex: 1 1 auto; text-align: center;" onclick="return confirm('Confirmez-vous que vous avez nettoyé la Chambre <?= $chambre['numero'] ?> ?');">
+                            <a href="<?= BASE_URL ?>/modules/menage/quick_clean.php?id_chambre=<?= $chambre['id'] ?>" class="btn btn-sm btn-quick-clean" data-room-id="<?= $chambre['id'] ?>" data-room-num="<?= h($chambre['numero']) ?>" style="background:#10b981; color:#fff; font-weight:700; border-radius:8px; padding:6px 12px; flex: 1 1 auto; text-align: center;">
                                 ✔ Marquer Propre
                             </a>
                         <?php endif; ?>
@@ -146,7 +146,7 @@ require_once INCLUDES_PATH . '/header.php';
                             <td><?= status_badge($chambre['statut']) ?></td>
                             <td class="no-print" style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
                                 <?php if ($chambre['statut'] === 'nettoyage'): ?>
-                                    <a href="<?= BASE_URL ?>/modules/menage/quick_clean.php?id_chambre=<?= $chambre['id'] ?>" class="btn btn-sm" style="background:#10b981; color:#fff; font-weight:700; border-radius:6px; padding:4px 10px;" onclick="return confirm('Confirmez-vous que vous avez nettoyé la Chambre <?= $chambre['numero'] ?> ?');">
+                                    <a href="<?= BASE_URL ?>/modules/menage/quick_clean.php?id_chambre=<?= $chambre['id'] ?>" class="btn btn-sm btn-quick-clean" data-room-id="<?= $chambre['id'] ?>" data-room-num="<?= h($chambre['numero']) ?>" style="background:#10b981; color:#fff; font-weight:700; border-radius:6px; padding:4px 10px;">
                                         ✔ Marquer Propre
                                     </a>
                                 <?php endif; ?>

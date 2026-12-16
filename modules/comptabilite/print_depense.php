@@ -62,9 +62,25 @@ require_once '../../includes/header.php';
             <?= $is_versement_patron ? 'Pièce justificative de remise de fonds en main propre à la Direction / Boss' : 'Pièce justificative d\'un décaissement de stock / charge' ?>
         </p>
     </div>
-    <div style="display:flex; gap:10px;">
+    <div style="display:flex; gap:10px; flex-wrap:wrap;">
+        <?php
+            $from = $_GET['from'] ?? '';
+            if ($from === 'transfert_boss') {
+                $back_url = BASE_URL . '/modules/comptabilite/transfert_boss.php';
+                $back_lbl = '← Retour Versement Boss';
+            } elseif ($from === 'add_depense') {
+                $back_url = BASE_URL . '/modules/comptabilite/add_depense.php';
+                $back_lbl = '← Nouvelle Dépense';
+            } else {
+                $back_url = BASE_URL . '/modules/comptabilite/journal.php';
+                $back_lbl = '← Retour Journal';
+            }
+        ?>
+        <a href="<?= $back_url ?>" class="btn btn-primary"><?= $back_lbl ?></a>
         <button class="btn-print" onclick="window.print()">🖨️ Imprimer Pièce Justificative (A4)</button>
-        <a href="<?= BASE_URL ?>/modules/comptabilite/journal.php" class="btn btn-secondary">← Retour Journal</a>
+        <?php if ($from !== ''): ?>
+            <a href="<?= BASE_URL ?>/modules/comptabilite/journal.php" class="btn btn-secondary">📊 Journal</a>
+        <?php endif; ?>
     </div>
 </div>
 

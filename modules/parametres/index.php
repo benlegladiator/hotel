@@ -35,7 +35,55 @@ require_once '../../includes/header.php';
     <?php if (is_admin()): ?>
     <button class="tab-btn <?= $active_tab==='hotel'?'active':'' ?>" onclick="showTab('hotel')">🏨 Établissement & Impression</button>
     <button class="tab-btn <?= $active_tab==='premium'?'active':'' ?>" onclick="showTab('premium')">🌟 Modules Premium</button>
-    <?php endif; ?>
+    <button class="tab-btn <?= $active_tab==='reset'?'active':'' ?>" onclick="showTab('reset')" style="color:#dc2626;">🔄 Réinitialisation</button>
+    <!-- 5. Onglet Réinitialisation / Mise en Production -->
+<div id="tab-reset" class="tab-pane <?= $active_tab==='reset'?'active':'' ?>">
+    <div class="card mb-4" style="border: 2px solid #fca5a5; background: #fffafa;">
+        <div class="card-header" style="background: #fef2f2; border-bottom: 1px solid #fecaca;">
+            <h3 class="card-title" style="color: #b91c1c;">🔄 Réinitialisation des Données de Test (Mise en Production)</h3>
+        </div>
+        <div class="card-body" style="padding: 24px;">
+            <p style="font-size: 14px; color: #334155; line-height: 1.6; margin-bottom: 16px;">
+                Utilisez cette action à la fin de la phase de test pour repartir à zéro avec des données réelles propres.
+            </p>
+
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin-bottom: 24px;">
+                <div style="background: #fff1f2; border: 1px solid #fecdd3; border-radius: 10px; padding: 14px 16px;">
+                    <div style="font-weight: 800; color: #9f1239; font-size: 13px; margin-bottom: 8px;">🗑️ Ce qui sera remis à ZÉRO :</div>
+                    <ul style="margin: 0; padding-left: 18px; font-size: 12.5px; color: #881337; line-height: 1.6;">
+                        <li>Mouvements de caisse, versements Boss & dépenses</li>
+                        <li>Factures, réservations & historique d'occupation</li>
+                        <li>Tâches de ménage & commandes services</li>
+                        <li>Répertoire des clients de test</li>
+                        <li>Toutes les chambres repassent en statut <strong>Libre</strong></li>
+                    </ul>
+                </div>
+                <div style="background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 10px; padding: 14px 16px;">
+                    <div style="font-weight: 800; color: #065f46; font-size: 13px; margin-bottom: 8px;">✅ Ce qui est CONSERVÉ intact :</div>
+                    <ul style="margin: 0; padding-left: 18px; font-size: 12.5px; color: #047857; line-height: 1.6;">
+                        <li><strong>Tous les comptes utilisateurs</strong> (Boss, Chef, Réceptionnistes)</li>
+                        <li><strong>Les chambres</strong> (numéros, étages, photos)</li>
+                        <li><strong>Les catégories & tarifs</strong> (Nuitée & Sieste)</li>
+                        <li><strong>Les paramètres de l'hôtel</strong> (nom, téléphone, adresse)</li>
+                    </ul>
+                </div>
+            </div>
+
+            <form action="reset_data.php" method="POST" onsubmit="return confirm('⚠️ ATTENTION : Cette action va effacer définitivement toutes les opérations de caisse, factures, réservations et clients de test.\n\nLes comptes utilisateurs, chambres et tarifs seront conservés.\n\nConfirmez-vous la réinitialisation complète ?');">
+                <div class="form-group" style="max-width: 420px; margin-bottom: 16px;">
+                    <label class="form-label" for="confirm_text" style="font-weight: 700; color: #991b1b;">
+                        Pour confirmer, tapez exactement <code>REINITIALISER</code> :
+                    </label>
+                    <input type="text" id="confirm_text" name="confirm_text" class="form-control" required autocomplete="off" placeholder="Tapez REINITIALISER" style="font-weight: 800; letter-spacing: 1px; text-transform: uppercase;">
+                </div>
+                <button type="submit" class="btn btn-danger" style="font-weight: 800; padding: 12px 22px;">
+                    🗑️ Tout Initialiser (Garder les Comptes)
+                </button>
+            </form>
+        </div>
+    </div>
+</div>
+<?php endif; ?>
 </div>
 
 <!-- 1. Onglet Profil & Sécurité -->
@@ -224,6 +272,53 @@ require_once '../../includes/header.php';
                     </div>
                 </div>
                 <button type="submit" class="btn btn-primary">Enregistrer la Configuration des Modules</button>
+            </form>
+        </div>
+    </div>
+</div>
+<!-- 5. Onglet Réinitialisation / Mise en Production -->
+<div id="tab-reset" class="tab-pane <?= $active_tab==='reset'?'active':'' ?>">
+    <div class="card mb-4" style="border: 2px solid #fca5a5; background: #fffafa;">
+        <div class="card-header" style="background: #fef2f2; border-bottom: 1px solid #fecaca;">
+            <h3 class="card-title" style="color: #b91c1c;">🔄 Réinitialisation des Données de Test (Mise en Production)</h3>
+        </div>
+        <div class="card-body" style="padding: 24px;">
+            <p style="font-size: 14px; color: #334155; line-height: 1.6; margin-bottom: 16px;">
+                Utilisez cette action à la fin de la phase de test pour repartir à zéro avec des données réelles propres.
+            </p>
+
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin-bottom: 24px;">
+                <div style="background: #fff1f2; border: 1px solid #fecdd3; border-radius: 10px; padding: 14px 16px;">
+                    <div style="font-weight: 800; color: #9f1239; font-size: 13px; margin-bottom: 8px;">🗑️ Ce qui sera remis à ZÉRO :</div>
+                    <ul style="margin: 0; padding-left: 18px; font-size: 12.5px; color: #881337; line-height: 1.6;">
+                        <li>Mouvements de caisse, versements Boss & dépenses</li>
+                        <li>Factures, réservations & historique d'occupation</li>
+                        <li>Tâches de ménage & commandes services</li>
+                        <li>Répertoire des clients de test</li>
+                        <li>Toutes les chambres repassent en statut <strong>Libre</strong></li>
+                    </ul>
+                </div>
+                <div style="background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 10px; padding: 14px 16px;">
+                    <div style="font-weight: 800; color: #065f46; font-size: 13px; margin-bottom: 8px;">✅ Ce qui est CONSERVÉ intact :</div>
+                    <ul style="margin: 0; padding-left: 18px; font-size: 12.5px; color: #047857; line-height: 1.6;">
+                        <li><strong>Tous les comptes utilisateurs</strong> (Boss, Chef, Réceptionnistes)</li>
+                        <li><strong>Les chambres</strong> (numéros, étages, photos)</li>
+                        <li><strong>Les catégories & tarifs</strong> (Nuitée & Sieste)</li>
+                        <li><strong>Les paramètres de l'hôtel</strong> (nom, téléphone, adresse)</li>
+                    </ul>
+                </div>
+            </div>
+
+            <form action="reset_data.php" method="POST" onsubmit="return confirm('⚠️ ATTENTION : Cette action va effacer définitivement toutes les opérations de caisse, factures, réservations et clients de test.\n\nLes comptes utilisateurs, chambres et tarifs seront conservés.\n\nConfirmez-vous la réinitialisation complète ?');">
+                <div class="form-group" style="max-width: 420px; margin-bottom: 16px;">
+                    <label class="form-label" for="confirm_text" style="font-weight: 700; color: #991b1b;">
+                        Pour confirmer, tapez exactement <code>REINITIALISER</code> :
+                    </label>
+                    <input type="text" id="confirm_text" name="confirm_text" class="form-control" required autocomplete="off" placeholder="Tapez REINITIALISER" style="font-weight: 800; letter-spacing: 1px; text-transform: uppercase;">
+                </div>
+                <button type="submit" class="btn btn-danger" style="font-weight: 800; padding: 12px 22px;">
+                    🗑️ Tout Initialiser (Garder les Comptes)
+                </button>
             </form>
         </div>
     </div>

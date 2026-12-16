@@ -749,12 +749,12 @@ require_once INCLUDES_PATH . '/header.php';
                 <div class="card-body">
                     <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px;">
                         <?php foreach ($chambres_a_nettoyer as $can): ?>
-                            <div style="background: #ffffff; border-radius: 12px; border: 1.5px solid #c7d2fe; padding: 16px; display: flex; justify-content: space-between; align-items: center; box-shadow: var(--shadow-xs);">
+                            <div data-clean-room-id="<?= $can['id'] ?>" style="background: #ffffff; border-radius: 12px; border: 1.5px solid #c7d2fe; padding: 16px; display: flex; justify-content: space-between; align-items: center; box-shadow: var(--shadow-xs);">
                                 <div>
                                     <div style="font-size: 17px; font-weight: 800; color: var(--text-primary);">Chambre <?= h($can['numero']) ?></div>
                                     <div style="font-size: 12.5px; color: var(--text-secondary);"><?= h($can['type_nom']) ?></div>
                                 </div>
-                                <a href="<?= BASE_URL ?>/modules/menage/quick_clean.php?id_chambre=<?= $can['id'] ?>" class="btn btn-success" style="font-weight: 700; border-radius: 10px; padding: 10px 16px;" onclick="return confirm('Confirmez-vous que vous avez nettoyé la Chambre <?= $can['numero'] ?> ?');">
+                                <a href="<?= BASE_URL ?>/modules/menage/quick_clean.php?id_chambre=<?= $can['id'] ?>" class="btn btn-success btn-quick-clean" data-room-id="<?= $can['id'] ?>" data-room-num="<?= h($can['numero']) ?>" style="font-weight: 700; border-radius: 10px; padding: 10px 16px;">
                                     ✔ Nettoyée & Prête
                                 </a>
                             </div>
@@ -886,7 +886,7 @@ require_once INCLUDES_PATH . '/header.php';
                         $badge_class = 'badge-nettoyage'; $badge_text = 'À Nettoyer';
                     }
                 ?>
-                    <div style="background: #ffffff; border: 1.5px solid <?= $ch['statut'] === 'nettoyage' ? '#c7d2fe' : 'var(--border-light)' ?>; border-radius: 12px; padding: 14px 10px; text-align: center; box-shadow: var(--shadow-xs); transition: var(--transition);">
+                    <div data-room-card-id="<?= $ch['id'] ?>" style="background: #ffffff; border: 1.5px solid <?= $ch['statut'] === 'nettoyage' ? '#c7d2fe' : 'var(--border-light)' ?>; border-radius: 12px; padding: 14px 10px; text-align: center; box-shadow: var(--shadow-xs); transition: var(--transition);">
                         <div style="font-size: 18px; font-weight: 800; color: var(--text-primary);">Ch. <?= h($ch['numero']) ?></div>
                         <div style="font-size: 11px; color: var(--text-secondary); margin: 2px 0 6px 0;"><?= h($ch['type_nom']) ?></div>
                         <div>
@@ -894,7 +894,7 @@ require_once INCLUDES_PATH . '/header.php';
                         </div>
                         <?php if (!$is_boss && $ch['statut'] === 'nettoyage'): ?>
                             <div style="margin-top: 8px;">
-                                <a href="<?= BASE_URL ?>/modules/menage/quick_clean.php?id_chambre=<?= $ch['id'] ?>" class="btn btn-sm btn-success" style="font-size: 11px; padding: 4px 8px; width: 100%; font-weight: 700;" onclick="return confirm('Confirmez-vous que vous avez nettoyé la Chambre <?= $ch['numero'] ?> ?');">
+                                <a href="<?= BASE_URL ?>/modules/menage/quick_clean.php?id_chambre=<?= $ch['id'] ?>" class="btn btn-sm btn-success btn-quick-clean" data-room-id="<?= $ch['id'] ?>" data-room-num="<?= h($ch['numero']) ?>" style="font-size: 11px; padding: 4px 8px; width: 100%; font-weight: 700;">
                                     ✔ Prête
                                 </a>
                             </div>

@@ -98,7 +98,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $pdo->commit();
             set_flash('success', "👑 Versement combiné au Boss de " . format_prix($montant) . " enregistré ! Les caisses concernées ont été déchargées.");
             $qs = (count($created_ids) === 1) ? ('id=' . $created_ids[0]) : ('ids=' . implode(',', $created_ids));
-            redirect("print_depense.php?$qs");
+            redirect("print_depense.php?$qs&from=transfert_boss");
         } catch (Throwable $e) {
             if ($pdo->inTransaction()) $pdo->rollBack();
             set_flash('error', "Erreur lors du versement combiné : " . $e->getMessage());
@@ -173,12 +173,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         if ($categorie === 'versement_patron') {
             set_flash('success', "👑 Versement au Patron de " . format_prix($montant) . " enregistré avec succès. Le reçu de décharge est prêt.");
+            redirect("print_depense.php?id=$depense_id&from=transfert_boss");
         } elseif ($categorie === 'prelevement_patron') {
             set_flash('success', "👑 Prélèvement Patron de " . format_prix($montant) . " enregistré. La somme a été retirée de la trésorerie active.");
+            redirect("print_depense.php?id=$depense_id&from=add_depense");
         } else {
             set_flash('success', "💸 Sortie de caisse de " . format_prix($montant) . " pour « $libelle » enregistrée avec succès.");
+            redirect("print_depense.php?id=$depense_id&from=add_depense");
         }
-        redirect("print_depense.php?id=$depense_id");
     } else {
         set_flash('error', "Veuillez renseigner le motif et un montant valide.");
         redirect('add_depense.php');

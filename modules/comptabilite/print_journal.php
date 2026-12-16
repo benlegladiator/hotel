@@ -52,13 +52,14 @@ $stmt = $pdo->prepare($sql);
 $stmt->execute($params);
 $mouvements = $stmt->fetchAll();
 
-$total_entrees        = 0;
-$total_sorties        = 0;
-$total_especes_in     = 0;
-$total_especes_out    = 0;
-$total_momo_in        = 0;
-$total_momo_out       = 0;
-$total_versement_boss = 0;
+$total_entrees         = 0;
+$total_sorties         = 0;
+$total_depenses_reelles = 0;
+$total_especes_in      = 0;
+$total_especes_out     = 0;
+$total_momo_in         = 0;
+$total_momo_out        = 0;
+$total_versement_boss  = 0;
 
 foreach ($mouvements as $m) {
     $mt = (float)$m['montant'];
@@ -74,13 +75,15 @@ foreach ($mouvements as $m) {
         elseif ($mp === 'mobile') $total_momo_out += $mt;
         if (($m['categorie'] ?? '') === 'versement_patron') {
             $total_versement_boss += $mt;
+        } else {
+            $total_depenses_reelles += $mt;
         }
     }
 }
 
-$tiroir_especes = $total_especes_in - $total_especes_out;
+$tiroir_especes = max(0, $total_especes_in - $total_especes_out);
 $solde_momo     = $total_momo_in - $total_momo_out;
-$solde_net      = $total_entrees - $total_sorties;
+$solde_net      = $total_entrees - $total_depenses_reelles;
 
 $hotel_name    = get_system_setting('nom_hotel', 'Alma Hotel');
 $hotel_tel     = get_system_setting('telephone_hotel', '');

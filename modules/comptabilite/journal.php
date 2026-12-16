@@ -123,7 +123,8 @@ $total_depenses_global = $total_sorties_especes + $total_sorties_momo;
 // Le montant physique en tiroir-caisse (Espèces)
 $solde_especes_tiroir  = max(0, $total_entrees_especes - $total_sorties_especes - $total_verse_boss);
 $solde_momo_net        = $total_entrees_momo - $total_sorties_momo;
-$solde_global_net      = $total_recettes_global - $total_depenses_global - $total_verse_boss;
+// Le Chiffre Net Total = Recettes - Charges réelles (les versements au Boss sont des transferts internes, pas des pertes)
+$solde_global_net      = $total_recettes_global - $total_depenses_global;
 
 // Liste des employés pour le filtre
 $employes = $pdo->query("SELECT id, nom, prenom FROM utilisateurs WHERE actif = 1 ORDER BY nom ASC")->fetchAll();

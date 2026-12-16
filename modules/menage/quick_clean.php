@@ -11,9 +11,14 @@ require_once '../../includes/functions.php';
 require_login();
 
 $id_chambre = (int)($_POST['id_chambre'] ?? $_GET['id_chambre'] ?? 0);
+$is_ajax    = isset($_GET['ajax']) || isset($_POST['ajax']) || (!empty($_SERVER['HTTP_X_REQUESTED_WITH']) && strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) === 'xmlhttprequest');
 $current_u  = current_user();
 $user_id    = $current_u['id'];
 $user_name  = trim(($current_u['prenom'] ?? '') . ' ' . ($current_u['nom'] ?? ''));
+
+$ok = false;
+$msg = "Chambre introuvable.";
+$ch_num = '';
 
 if ($id_chambre > 0) {
     try {
@@ -25,6 +30,7 @@ if ($id_chambre > 0) {
         $chambre = $stmt_ch->fetch();
 
         if ($chambre) {
+            $ch_num = $chambre['numero'];
             // 2. Mettre la chambre en statut libre
             $stmt_up = $pdo->prepare("UPDATE chambres SET statut = 'libre' WHERE id = ?");
             $stmt_up->execute([$id_chambre]);
@@ -41,15 +47,29 @@ if ($id_chambre > 0) {
             ]);
 
             $pdo->commit();
-            set_flash('success', "✨ Chambre {$chambre['numero']} marquée comme nettoyée et prête par {$user_name} !");
+            $ok = true;
+            $msg = "✨ Chambre {$chambre['numero']} marquée comme nettoyée et prête par {$user_name} !";
+            if (!$is_ajax) set_flash('success', $msg);
         } else {
             $pdo->rollBack();
-            set_flash('error', "Chambre introuvable.");
+            if (!$is_ajax) set_flash('error', $msg);
         }
     } catch (Exception $e) {
         if ($pdo->inTransaction()) $pdo->rollBack();
-        set_flash('error', "Erreur lors de la validation du ménage : " . $e->getMessage());
+        $msg = "Erreur lors de la validation du ménage : " . $e->getMessage();
+        if (!$is_ajax) set_flash('error', $msg);
     }
+}
+
+if ($is_ajax) {
+    header('Content-Type: application/json; charset=utf-8');
+    echo json_encode([
+        'success'    => $ok,
+        'message'    => $msg,
+        'id_chambre' => $id_chambre,
+        'numero'     => $ch_num,
+    ]);
+    exit;
 }
 
 $redirect = $_SERVER['HTTP_REFERER'] ?? (BASE_URL . '/dashboard.php');

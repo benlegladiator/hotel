@@ -143,7 +143,7 @@ try {
     $pdo->commit();
 
     set_flash('success', "🎉 Prolongation réussie ! Chambre {$res['chambre_numero']} ({$res['client_nom']} {$res['client_prenom']}) basculée en Formule Nuitée jusqu'au " . format_date($nouvelle_date_depart) . " 12h00. Reliquat de " . format_prix($montant_paye) . " encaissé.");
-    redirect(BASE_URL . "/modules/facturation/print.php?id=" . $facture['id']);
+    redirect(BASE_URL . "/modules/facturation/print.php?id=" . $facture['id'] . "&from=bascule");
 
 } catch (Exception $e) {
     if ($pdo->inTransaction()) $pdo->rollBack();

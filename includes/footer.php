@@ -177,6 +177,6 @@ window.addEventListener('scroll', function() {
 });
 </script>
 
-<script src="<?= BASE_URL ?>/assets/js/main.js?v=20261210"></script>
+<script src="<?= BASE_URL ?>/assets/js/main.js?v=20261215"></script>
 </body>
 </html>

@@ -9,6 +9,21 @@ require_login();
 $id = $_GET['id'] ?? null;
 if (!$id) redirect('list.php');
 
+$from = $_GET['from'] ?? '';
+$retour_url = BASE_URL . '/dashboard.php';
+$retour_label = '← Tableau de Bord';
+if ($from === 'express_checkin') {
+    $retour_url = BASE_URL . '/modules/checkin_checkout/express_checkin.php';
+    $retour_label = '← Retour Arrivée Express';
+} elseif ($from === 'checkout' || $from === 'bascule') {
+    $retour_url = BASE_URL . '/modules/checkin_checkout/checkout.php';
+    $retour_label = '← Retour Départs / Check-out';
+} elseif ($from === 'journal') {
+    $retour_url = BASE_URL . '/modules/comptabilite/journal.php';
+    $retour_label = '← Retour Journal';
+}
+$from_qs = $from ? ('&from=' . urlencode($from)) : '';
+
 $stmt = $pdo->prepare("SELECT f.*, c.nom, c.prenom, c.telephone, c.email, c.adresse, c.date_naissance, c.lieu_naissance,
                               u.prenom as caissier_prenom, u.nom as caissier_nom, u.identifiant as caissier_user 
                        FROM factures f 
@@ -109,10 +124,13 @@ $num_facture = "#F-" . str_pad($facture['id'], 4, '0', STR_PAD_LEFT);
 <body>
 
 <div class="invoice-print-actions" style="display:flex; justify-content:center; gap:12px; flex-wrap:wrap; margin-bottom:24px;">
+    <a href="<?= $retour_url ?>" class="btn" style="background:#1e1b4b; color:#fff; font-weight:700; border-radius:6px; padding:10px 18px; text-decoration:none;"><?= $retour_label ?></a>
     <button onclick="window.print()" class="btn btn-primary" style="font-weight:700;">🖨️ Imprimer la Facture A4</button>
-    <a href="print_ticket.php?id=<?= $facture['id'] ?>" class="btn" style="background:#b45309; color:#fff; font-weight:700; border-radius:6px; padding:10px 18px; text-decoration:none;">🧾 Format Ticket de Caisse (80mm)</a>
+    <a href="print_ticket.php?id=<?= $facture['id'] . $from_qs ?>" class="btn" style="background:#b45309; color:#fff; font-weight:700; border-radius:6px; padding:10px 18px; text-decoration:none;">🧾 Format Ticket de Caisse (80mm)</a>
     <a href="<?= BASE_URL ?>/modules/checkin_checkout/express_checkin.php" class="btn" style="background:#059669; color:#fff; font-weight:700; border-radius:6px; padding:10px 18px; text-decoration:none;">+ Nouvelle Arrivée</a>
-    <a href="<?= BASE_URL ?>/dashboard.php" class="btn btn-secondary" style="font-weight:600;">← Tableau de Bord</a>
+    <?php if ($from !== ''): ?>
+        <a href="<?= BASE_URL ?>/dashboard.php" class="btn btn-secondary" style="font-weight:600;">🏠 Dashboard</a>
+    <?php endif; ?>
 </div>
 
 <div class="invoice-container">

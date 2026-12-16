@@ -760,9 +760,18 @@ function openThermalWindow(title, bodyHtml) {
     <html lang="fr">
     <head>
       <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
       <title>${title}</title>
       <style>
-        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 12px; margin: 0; padding: 16px; color: #000; line-height: 1.35; }
+        @page { size: 80mm auto; margin: 4mm; }
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 12px; margin: 0 auto; max-width: 340px; padding: 14px; color: #000; line-height: 1.35; background: #fff; }
+        .no-print-bar { display: flex; gap: 8px; justify-content: center; margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid #e2e8f0; }
+        .btn-p { background: #1e1b4b; color: #fff; border: none; padding: 8px 14px; border-radius: 6px; font-weight: 700; font-size: 12px; cursor: pointer; }
+        .btn-c { background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; padding: 8px 12px; border-radius: 6px; font-weight: 600; font-size: 12px; cursor: pointer; }
+        @media print {
+          .no-print-bar { display: none !important; }
+          body { padding: 0; max-width: none; }
+        }
         .header { text-align: center; border-bottom: 2px dashed #000; padding-bottom: 10px; margin-bottom: 12px; }
         .hotel-name { font-size: 16px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; }
         .hotel-sub { font-size: 10px; color: #444; margin-top: 2px; }
@@ -777,9 +786,13 @@ function openThermalWindow(title, bodyHtml) {
       </style>
     </head>
     <body>
+      <div class="no-print-bar">
+        <button type="button" class="btn-p" onclick="window.print()">🖨️ Imprimer le ticket</button>
+        <button type="button" class="btn-c" onclick="window.close()">✕ Fermer</button>
+      </div>
       <div class="header">
         <div class="hotel-name">ALMA HOTEL</div>
-        <div class="hotel-sub">Messassi, Yaoundé — Tél : 699 00 00 00</div>
+        <div class="hotel-sub">Messassi, Yaoundé — Tél : 670 94 97 39</div>
         <div class="doc-title">${title}</div>
       </div>
       ${bodyHtml}
@@ -787,20 +800,29 @@ function openThermalWindow(title, bodyHtml) {
     </html>
   `;
 
-  const win = window.open('', '_blank', 'width=420,height=650');
-  if (win) {
+  // Toujours imprimer via iframe caché si on est en mode PWA standalone ou si window.open est bloqué,
+  // sinon ouvrir la fenêtre d'aperçu avec bouton Imprimer + déclenchement auto
+  let win = null;
+  try {
+    win = window.open('', '_blank', 'width=420,height=650');
+  } catch (e) {
+    win = null;
+  }
+
+  if (win && !win.closed) {
+    win.document.open();
     win.document.write(htmlContent);
     win.document.close();
-    setTimeout(() => { try { win.focus(); win.print(); } catch(e) {} }, 250);
+    setTimeout(() => { try { win.focus(); win.print(); } catch(e) {} }, 300);
     return;
   }
 
-  // Fallback iframe si les pop-ups sont bloqués (mobile / PWA)
+  // Fallback iframe direct (fonctionne même si les pop-ups sont bloqués en PWA)
   let iframe = document.getElementById('hotelOfflinePrintFrame');
   if (iframe) iframe.remove();
   iframe = document.createElement('iframe');
   iframe.id = 'hotelOfflinePrintFrame';
-  iframe.style.cssText = 'position:fixed; right:0; bottom:0; width:0; height:0; border:0; visibility:hidden;';
+  iframe.style.cssText = 'position:fixed; right:0; bottom:0; width:1px; height:1px; border:0; opacity:0; pointer-events:none;';
   document.body.appendChild(iframe);
   const doc = iframe.contentWindow.document;
   doc.open();
@@ -813,7 +835,7 @@ function openThermalWindow(title, bodyHtml) {
     } catch (e) {
       alert("Impossible de lancer l'impression automatique. Veuillez autoriser les pop-ups.");
     }
-  }, 300);
+  }, 350);
 }
 
 function printHotelOfflineReceipt(c) {
